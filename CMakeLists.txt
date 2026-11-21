@@ -5,7 +5,15 @@ project(AnimationRasteriser LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(glfw3 REQUIRED)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS
+    Widgets
+    OpenGL
+    OpenGLWidgets
+)
+
+find_package(OpenGL REQUIRED)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/src/*.cpp"
@@ -26,7 +34,10 @@ target_include_directories(AnimationRasteriser PRIVATE
 )
 
 target_link_libraries(AnimationRasteriser PRIVATE
-    glfw
+    Qt6::Widgets
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
+    OpenGL::GL
 )
 
 add_custom_command(TARGET AnimationRasteriser POST_BUILD
