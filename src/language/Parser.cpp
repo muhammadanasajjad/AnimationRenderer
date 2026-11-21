@@ -1,5 +1,6 @@
 #include "Parser.h"
 
+#include <functional>
 #include <iostream>
 #include <unordered_set>
 
@@ -470,6 +471,71 @@ std::unique_ptr<ASTNode> Parser::parseAction() {
     throw ParseError{peek(), "Expected fadeIn, fadeOut, rotate, move, scale, show, edit, or wait, got " + describeToken(peek())};
 }
 
+void Parser::parseInterpolationMapEntries(const std::string& prefix,
+                                         std::unordered_map<std::string, std::string>& result) {
+    while (pos < tokens.size() && peek().value != "}") {
+        if (peek().type == TokenType::Comma || peek().type == TokenType::LineBreak) {
+            consume();
+            continue;
+        }
+
+        if (peek().value == "}")
+            break;
+
+        if (peek().type != TokenType::Identifier)
+            throw ParseError{peek(), "Expected interpolation key, got " + describeToken(peek())};
+
+        std::string key = consume().value;
+        consume(":");
+
+        std::string fullKey = prefix.empty() ? key : prefix + "." + key;
+
+        if (peek().value == "{") {
+            consume("{");
+            parseInterpolationMapEntries(fullKey, result);
+            continue;
+        }
+
+        if (peek().type != TokenType::Identifier) {
+            throw ParseError{peek(), "Expected interpolation name, got " + describeToken(peek())};
+        }
+
+        result[fullKey] = consume().value;
+        skipSeparators();
+    }
+
+    if (peek().value != "}") {
+        throw ParseError{peek(), "Expected '}', got " + describeToken(peek())};
+    }
+
+    consume("}");
+}
+
+std::unordered_map<std::string, std::string> Parser::parseInterpolationMap() {
+    std::unordered_map<std::string, std::string> result;
+    Token openBrace = consume("{");
+
+    parseInterpolationMapEntries("", result);
+
+    if (result.empty())
+        throw ParseError{openBrace, "Interpolation map cannot be empty"};
+
+    return result;
+}
+
+void Parser::parseUsingClause(std::string& interpolation,
+                              std::unordered_map<std::string, std::string>& interpolationMap) {
+    if (peek().value != "using")
+        return;
+
+    consume("using");
+
+    if (peek().value == "{")
+        interpolationMap = parseInterpolationMap();
+    else
+        interpolation = consume(TokenType::Identifier).value;
+}
+
 std::unique_ptr<PlayActionNode> Parser::parsePlayAction() {
     auto action = std::make_unique<PlayActionNode>();
 
@@ -520,10 +586,7 @@ std::unique_ptr<RotateActionNode> Parser::parseRotateAction() {
         action->duration = parseExpression();
     }
 
-    if (peek().value == "using") {
-        consume("using");
-        action->interpolation = consume(TokenType::Identifier).value;
-    }
+    parseUsingClause(action->interpolation, action->interpolationMap);
 
     return action;
 }
@@ -546,10 +609,7 @@ std::unique_ptr<MoveActionNode> Parser::parseMoveAction() {
         action->duration = parseExpression();
     }
 
-    if (peek().value == "using") {
-        consume("using");
-        action->interpolation = consume(TokenType::Identifier).value;
-    }
+    parseUsingClause(action->interpolation, action->interpolationMap);
 
     return action;
 }
@@ -572,10 +632,7 @@ std::unique_ptr<ScaleActionNode> Parser::parseScaleAction() {
         action->duration = parseExpression();
     }
 
-    if (peek().value == "using") {
-        consume("using");
-        action->interpolation = consume(TokenType::Identifier).value;
-    }
+    parseUsingClause(action->interpolation, action->interpolationMap);
 
     return action;
 }
@@ -617,10 +674,7 @@ std::unique_ptr<EditActionNode> Parser::parseEditAction() {
         action->duration = parseExpression();
     }
 
-    if (peek().value == "using") {
-        consume("using");
-        action->interpolation = consume(TokenType::Identifier).value;
-    }
+    parseUsingClause(action->interpolation, action->interpolationMap);
 
     return action;
 }

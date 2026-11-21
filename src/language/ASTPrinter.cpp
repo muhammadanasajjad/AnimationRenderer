@@ -63,6 +63,27 @@ static std::string formatNumber(double value) {
     return stream.str();
 }
 
+static std::string formatInterpolationMap(
+    const std::unordered_map<std::string, std::string>& interpolationMap,
+    bool useColor) {
+    std::vector<std::string> entries;
+
+    for (const auto& entry : interpolationMap)
+        entries.push_back(entry.first + ": " + paint(entry.second, Magenta, useColor));
+
+    std::sort(entries.begin(), entries.end());
+
+    std::string result = "{";
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        if (i > 0)
+            result += ", ";
+        result += entries[i];
+    }
+    result += "}";
+
+    return result;
+}
+
 struct ASTPrinterChild {
     std::string edge;
     const ASTNode* node;
@@ -296,24 +317,30 @@ static std::string nodeLabel(const ASTNode* node, bool useColor) {
     case ASTNodeType::ScaleAction: {
         std::string object;
         std::string interpolation;
+        std::unordered_map<std::string, std::string> interpolationMap;
 
         if (node->getType() == ASTNodeType::RotateAction) {
             const auto* action = dynamic_cast<const RotateActionNode*>(node);
             object = action->object;
             interpolation = action->interpolation;
+            interpolationMap = action->interpolationMap;
         } else if (node->getType() == ASTNodeType::MoveAction) {
             const auto* action = dynamic_cast<const MoveActionNode*>(node);
             object = action->object;
             interpolation = action->interpolation;
+            interpolationMap = action->interpolationMap;
         } else {
             const auto* action = dynamic_cast<const ScaleActionNode*>(node);
             object = action->object;
             interpolation = action->interpolation;
+            interpolationMap = action->interpolationMap;
         }
 
         label += " " + paint(object, Yellow, useColor);
 
-        if (!interpolation.empty())
+        if (!interpolationMap.empty())
+            label += " using " + formatInterpolationMap(interpolationMap, useColor);
+        else if (!interpolation.empty())
             label += " using " + paint(interpolation, Magenta, useColor);
 
         break;
@@ -333,7 +360,9 @@ static std::string nodeLabel(const ASTNode* node, bool useColor) {
 
         label += " " + paint(action->object, Yellow, useColor);
 
-        if (!action->interpolation.empty())
+        if (!action->interpolationMap.empty())
+            label += " using " + formatInterpolationMap(action->interpolationMap, useColor);
+        else if (!action->interpolation.empty())
             label += " using " + paint(action->interpolation, Magenta, useColor);
 
         break;

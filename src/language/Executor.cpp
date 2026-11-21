@@ -689,6 +689,16 @@ void Executor::validateExpression(ExpressionNode* node, std::string parameterNam
     }
 }
 
+void Executor::validateInterpolationMap(ASTNode* action,
+                                        const std::unordered_map<std::string, std::string>& map,
+                                        const std::string& actionName,
+                                        std::vector<std::string>& interpolationNames) {
+    for (const auto& entry : map) {
+        checkDefinedName(action->token, entry.second, interpolationNames,
+                         "interpolation", actionName);
+    }
+}
+
 void Executor::validateScene(SceneDeclarationNode* scene) {
     std::vector<std::string> objectNames;
     std::vector<std::string> interpolationNames;
@@ -732,6 +742,7 @@ void Executor::validateScene(SceneDeclarationNode* scene) {
             checkDefinedName(action->token, action->object, objectNames, "object", "rotate");
             checkDefinedName(action->token, action->interpolation, interpolationNames,
                              "interpolation", "rotate");
+            validateInterpolationMap(action, action->interpolationMap, "rotate", interpolationNames);
             validateExpression(action->amount.get(), "", interpolationNames);
             validateExpression(action->duration.get(), "", interpolationNames);
         } else if (type == ASTNodeType::MoveAction) {
@@ -739,6 +750,7 @@ void Executor::validateScene(SceneDeclarationNode* scene) {
             checkDefinedName(action->token, action->object, objectNames, "object", "move");
             checkDefinedName(action->token, action->interpolation, interpolationNames,
                              "interpolation", "move");
+            validateInterpolationMap(action, action->interpolationMap, "move", interpolationNames);
             validateExpression(action->amount.get(), "", interpolationNames);
             validateExpression(action->duration.get(), "", interpolationNames);
         } else if (type == ASTNodeType::ScaleAction) {
@@ -746,6 +758,7 @@ void Executor::validateScene(SceneDeclarationNode* scene) {
             checkDefinedName(action->token, action->object, objectNames, "object", "scale");
             checkDefinedName(action->token, action->interpolation, interpolationNames,
                              "interpolation", "scale");
+            validateInterpolationMap(action, action->interpolationMap, "scale", interpolationNames);
             validateExpression(action->amount.get(), "", interpolationNames);
             validateExpression(action->duration.get(), "", interpolationNames);
         } else if (type == ASTNodeType::ShowAction) {
@@ -759,6 +772,7 @@ void Executor::validateScene(SceneDeclarationNode* scene) {
             checkDefinedName(action->token, action->object, objectNames, "object", "edit");
             checkDefinedName(action->token, action->interpolation, interpolationNames,
                              "interpolation", "edit");
+            validateInterpolationMap(action, action->interpolationMap, "edit", interpolationNames);
             validateExpression(action->properties.get(), "", interpolationNames);
             validateExpression(action->duration.get(), "", interpolationNames);
         } else if (type == ASTNodeType::WaitAction) {
@@ -1014,6 +1028,9 @@ void Executor::executeRotateAction(RotateActionNode* node) {
         endRotation
     );
     animation->interpolation = getInterpolation(node->interpolation);
+    animation->axes = getVectorAxes(node->amount.get());
+    animation->axisInterpolations = getAxisInterpolations(
+        node->interpolationMap, "", animation->interpolation);
     timeline->addAnimation(std::move(animation));
 
     pendingEndTime = std::max(pendingEndTime, currentTime + duration);
@@ -1045,6 +1062,9 @@ void Executor::executeMoveAction(MoveActionNode* node) {
         endPosition
     );
     animation->interpolation = getInterpolation(node->interpolation);
+    animation->axes = getVectorAxes(node->amount.get());
+    animation->axisInterpolations = getAxisInterpolations(
+        node->interpolationMap, "", animation->interpolation);
     timeline->addAnimation(std::move(animation));
 
     pendingEndTime = std::max(pendingEndTime, currentTime + duration);
@@ -1076,6 +1096,9 @@ void Executor::executeScaleAction(ScaleActionNode* node) {
         endScale
     );
     animation->interpolation = getInterpolation(node->interpolation);
+    animation->axes = getVectorAxes(node->amount.get());
+    animation->axisInterpolations = getAxisInterpolations(
+        node->interpolationMap, "", animation->interpolation);
     timeline->addAnimation(std::move(animation));
 
     pendingEndTime = std::max(pendingEndTime, currentTime + duration);
@@ -1092,33 +1115,22 @@ void Executor::executeShowAction(ShowActionNode* node) {
         return;
     }
 
+    timeline->seek(currentTime);
+
+    float duration = node->duration ? evaluateDuration(node->duration.get()) : 0.0f;
+
     auto animation = std::make_unique<FadeAnimation>(
         index,
         currentTime,
-        0.0f,
+        duration,
         0.0f,
         1.0f
     );
+    animation->interpolation = getInterpolation(node->interpolation);
     timeline->addAnimation(std::move(animation));
+
+    pendingEndTime = std::max(pendingEndTime, currentTime + duration);
 }
-
-struct VectorPropertyUpdater {
-    std::string key;
-    glm::vec3 startValue;
-    glm::vec3 endValue;
-
-    void operator()(Object* target, float progress) const {
-        glm::vec3 value = glm::mix(startValue, endValue, progress);
-
-        if (key == "position") {
-            target->transform.position = value;
-        } else if (key == "rotation") {
-            target->transform.rotation = value;
-        } else {
-            target->transform.scale = value;
-        }
-    }
-};
 
 struct ColourPropertyUpdater {
     glm::vec4 startValue;
@@ -1163,17 +1175,29 @@ void Executor::executeEditAction(EditActionNode* node) {
         ExpressionNode* expression = entry.second.get();
 
         if (key == "position" || key == "rotation" || key == "scale") {
-            glm::vec3 startValue = key == "position" ? object->transform.position
-                : (key == "rotation" ? object->transform.rotation : object->transform.scale);
+            VectorProperty property = key == "position" ? VectorProperty::Position
+                : (key == "rotation" ? VectorProperty::Rotation : VectorProperty::Scale);
+            glm::vec3 startValue = object->transform.position;
+
+            if (property == VectorProperty::Rotation)
+                startValue = object->transform.rotation;
+            else if (property == VectorProperty::Scale)
+                startValue = object->transform.scale;
+
             glm::vec3 endValue = evaluateVector(expression);
 
-            auto animation = std::make_unique<PropertyAnimation>(
+            auto animation = std::make_unique<VectorPropertyAnimation>(
                 index,
                 currentTime,
                 duration,
-                VectorPropertyUpdater{key, startValue, endValue}
+                property,
+                startValue,
+                endValue
             );
             animation->interpolation = interpolation;
+            animation->axes = getVectorAxes(expression);
+            animation->axisInterpolations = getAxisInterpolations(
+                node->interpolationMap, key, interpolation);
             timeline->addAnimation(std::move(animation));
         } else if (key == "colour" || key == "color") {
             glm::vec4 startValue = object->colourMask;
@@ -1185,7 +1209,8 @@ void Executor::executeEditAction(EditActionNode* node) {
                 duration,
                 ColourPropertyUpdater{startValue, endValue}
             );
-            animation->interpolation = interpolation;
+            animation->interpolation = getMappedInterpolation(
+                node->interpolationMap, key, interpolation);
             timeline->addAnimation(std::move(animation));
         } else if (EvalValue::isShapeNumberKey(key)) {
             float startValue = EvalValue::getShapeNumber(object, key);
@@ -1197,7 +1222,8 @@ void Executor::executeEditAction(EditActionNode* node) {
                 duration,
                 ShapeNumberPropertyUpdater{key, startValue, endValue}
             );
-            animation->interpolation = interpolation;
+            animation->interpolation = getMappedInterpolation(
+                node->interpolationMap, key, interpolation);
             timeline->addAnimation(std::move(animation));
         } else {
             EvalValue::setShapeNumber(object, key, evaluateNumber(expression));
@@ -1282,6 +1308,65 @@ float Executor::getPropertyNumber(ObjectExpressionNode* properties, std::string 
     }
 
     return fallback;
+}
+
+std::array<bool, 3> Executor::getVectorAxes(ExpressionNode* node) {
+    if (node && node->getType() == ASTNodeType::ObjectExpression) {
+        ObjectExpressionNode* object = static_cast<ObjectExpressionNode*>(node);
+        std::array<bool, 3> axes = {false, false, false};
+
+        for (auto& entry : object->properties) {
+            if (entry.first == "x")
+                axes[0] = true;
+            else if (entry.first == "y")
+                axes[1] = true;
+            else if (entry.first == "z")
+                axes[2] = true;
+        }
+
+        return axes;
+    }
+
+    return {true, true, true};
+}
+
+std::array<Executor::InterpolationFunction, 3> Executor::getAxisInterpolations(
+    const std::unordered_map<std::string, std::string>& interpolationMap,
+    const std::string& prefix,
+    InterpolationFunction fallback) {
+    static const char* axisNames[3] = {"x", "y", "z"};
+    std::array<InterpolationFunction, 3> result;
+
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        std::string key = prefix.empty() ? axisNames[axis] : prefix + "." + axisNames[axis];
+        auto it = interpolationMap.find(key);
+
+        if (it == interpolationMap.end() && !prefix.empty())
+            it = interpolationMap.find(axisNames[axis]);
+
+        if (it == interpolationMap.end()) {
+            result[axis] = fallback;
+            continue;
+        }
+
+        InterpolationFunction interpolation = getInterpolation(it->second);
+        result[axis] = interpolation ? interpolation : fallback;
+    }
+
+    return result;
+}
+
+Executor::InterpolationFunction Executor::getMappedInterpolation(
+    const std::unordered_map<std::string, std::string>& interpolationMap,
+    const std::string& key,
+    InterpolationFunction fallback) {
+    auto it = interpolationMap.find(key);
+
+    if (it == interpolationMap.end())
+        return fallback;
+
+    InterpolationFunction interpolation = getInterpolation(it->second);
+    return interpolation ? interpolation : fallback;
 }
 
 static float interpolateLinear(float t) {

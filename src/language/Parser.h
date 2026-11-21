@@ -57,6 +57,12 @@ private:
     std::unique_ptr<EditActionNode> parseEditAction();
     std::unique_ptr<WaitActionNode> parseWaitAction();
 
+    void parseInterpolationMapEntries(const std::string& prefix,
+                                      std::unordered_map<std::string, std::string>& result);
+    std::unordered_map<std::string, std::string> parseInterpolationMap();
+    void parseUsingClause(std::string& interpolation,
+                          std::unordered_map<std::string, std::string>& interpolationMap);
+
     bool isObjectExpressionStart();
     bool isStatementEnd();
     void skipSeparators();

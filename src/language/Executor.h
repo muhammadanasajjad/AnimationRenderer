@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -61,6 +62,10 @@ private:
 
     void validateProgram(ProgramNode* program);
     void validateScene(SceneDeclarationNode* scene);
+    void validateInterpolationMap(ASTNode* action,
+                                  const std::unordered_map<std::string, std::string>& map,
+                                  const std::string& actionName,
+                                  std::vector<std::string>& interpolationNames);
     void validateExpression(ExpressionNode* node, std::string parameterName,
                             std::vector<std::string>& interpolationNames);
 
@@ -84,6 +89,15 @@ private:
     static SavedObjectState captureObjectState(Object* object);
     static void restoreObjectState(Object* object, SavedObjectState& state);
     float getPropertyNumber(ObjectExpressionNode* properties, std::string key, float fallback);
+    std::array<bool, 3> getVectorAxes(ExpressionNode* node);
+    std::array<InterpolationFunction, 3> getAxisInterpolations(
+        const std::unordered_map<std::string, std::string>& interpolationMap,
+        const std::string& prefix,
+        InterpolationFunction fallback);
+    InterpolationFunction getMappedInterpolation(
+        const std::unordered_map<std::string, std::string>& interpolationMap,
+        const std::string& key,
+        InterpolationFunction fallback);
     InterpolationFunction getInterpolation(std::string name);
     std::unique_ptr<Object> createObject(std::string objectType, ObjectExpressionNode* properties);
     void applyObjectProperties(Object* object, ObjectExpressionNode* properties);

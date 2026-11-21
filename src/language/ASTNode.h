@@ -245,6 +245,7 @@ public:
     std::unique_ptr<ExpressionNode> amount;
     std::unique_ptr<ExpressionNode> duration;
     std::string interpolation;
+    std::unordered_map<std::string, std::string> interpolationMap;
 
     ASTNodeType getType() const override {
         return ASTNodeType::RotateAction;
@@ -257,6 +258,7 @@ public:
     std::unique_ptr<ExpressionNode> amount;
     std::unique_ptr<ExpressionNode> duration;
     std::string interpolation;
+    std::unordered_map<std::string, std::string> interpolationMap;
 
     ASTNodeType getType() const override {
         return ASTNodeType::MoveAction;
@@ -269,6 +271,7 @@ public:
     std::unique_ptr<ExpressionNode> amount;
     std::unique_ptr<ExpressionNode> duration;
     std::string interpolation;
+    std::unordered_map<std::string, std::string> interpolationMap;
 
     ASTNodeType getType() const override {
         return ASTNodeType::ScaleAction;
@@ -292,6 +295,7 @@ public:
     std::unique_ptr<ExpressionNode> properties;
     std::unique_ptr<ExpressionNode> duration;
     std::string interpolation;
+    std::unordered_map<std::string, std::string> interpolationMap;
 
     ASTNodeType getType() const override {
         return ASTNodeType::EditAction;

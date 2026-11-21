@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <utility>
 
@@ -14,12 +15,20 @@ enum class AnimationType {
     Draw
 };
 
+enum class VectorProperty {
+    Position,
+    Rotation,
+    Scale
+};
+
 class Animation {
 public:
     int objectIndex;
     float startTime;
     float duration;
     std::function<float(float)> interpolation;
+    std::array<bool, 3> axes = {true, true, true};
+    std::array<std::function<float(float)>, 3> axisInterpolations;
 
     Animation(int objectIndex, float startTime, float duration)
         : objectIndex(objectIndex), startTime(startTime), duration(duration) {}
@@ -28,6 +37,13 @@ public:
 
     float applyInterpolation(float progress) const {
         return interpolation ? interpolation(progress) : progress;
+    }
+
+    float applyInterpolation(float progress, std::size_t axis) const {
+        if (axis < axisInterpolations.size() && axisInterpolations[axis])
+            return axisInterpolations[axis](progress);
+
+        return applyInterpolation(progress);
     }
 
     virtual void execute(Object* object, float progress) = 0;
@@ -40,12 +56,14 @@ public:
         : Animation(objectIndex, startTime, duration), startPosition(startPosition), endPosition(endPosition) {}
     
     void execute(Object* object, float progress) override {
-        glm::vec3 value = glm::mix(
-            startPosition,
-            endPosition,
-            applyInterpolation(progress)
-        );
-        
+        glm::vec3 value = object->transform.position;
+
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (axes[axis])
+                value[axis] = glm::mix(startPosition[axis], endPosition[axis],
+                                       applyInterpolation(progress, axis));
+        }
+
         object->transform.position = value;
     }
     
@@ -61,12 +79,14 @@ public:
         : Animation(objectIndex, startTime, duration), startRotation(startRotation), endRotation(endRotation) {}
 
     void execute(Object* object, float progress) override {
-        glm::vec3 value = glm::mix(
-            startRotation,
-            endRotation,
-            applyInterpolation(progress)
-        );
-        
+        glm::vec3 value = object->transform.rotation;
+
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (axes[axis])
+                value[axis] = glm::mix(startRotation[axis], endRotation[axis],
+                                       applyInterpolation(progress, axis));
+        }
+
         object->transform.rotation = value;
     }
 
@@ -82,11 +102,13 @@ public:
         : Animation(objectIndex, startTime, duration), startScale(startScale), endScale(endScale) {}
 
     void execute(Object* object, float progress) override {
-        glm::vec3 value = glm::mix(
-            startScale,
-            endScale,
-            applyInterpolation(progress)
-        );
+        glm::vec3 value = object->transform.scale;
+
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (axes[axis])
+                value[axis] = glm::mix(startScale[axis], endScale[axis],
+                                       applyInterpolation(progress, axis));
+        }
 
         object->transform.scale = value;
     }
@@ -117,6 +139,38 @@ private:
     float endOpacity;
 };
 
+
+class VectorPropertyAnimation : public Animation {
+public:
+    VectorPropertyAnimation(int objectIndex, float startTime, float duration,
+                            VectorProperty property, glm::vec3 startValue, glm::vec3 endValue)
+        : Animation(objectIndex, startTime, duration), property(property),
+          startValue(startValue), endValue(endValue) {}
+
+    void execute(Object* object, float progress) override {
+        glm::vec3 value = property == VectorProperty::Position ? object->transform.position
+            : (property == VectorProperty::Rotation ? object->transform.rotation
+                                                    : object->transform.scale);
+
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (axes[axis])
+                value[axis] = glm::mix(startValue[axis], endValue[axis],
+                                       applyInterpolation(progress, axis));
+        }
+
+        if (property == VectorProperty::Position)
+            object->transform.position = value;
+        else if (property == VectorProperty::Rotation)
+            object->transform.rotation = value;
+        else
+            object->transform.scale = value;
+    }
+
+private:
+    VectorProperty property;
+    glm::vec3 startValue;
+    glm::vec3 endValue;
+};
 
 class PropertyAnimation : public Animation {
 public:
