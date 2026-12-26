@@ -26,7 +26,7 @@ Tokeniser::Tokeniser(const std::string& source) : source(source) {
             std::regex("\"[^\"\\n]*\""), // start with " any character except quotation and new line 0+ then end with "
             TokenType::StringLiteral
         },
-        { std::regex("[A-Z_]+"), TokenType::ObjectType },
+        { std::regex("[A-Z_0-9]+"), TokenType::ObjectType },
         { std::regex("[a-zA-Z_0-9]+"), TokenType::Identifier }
     };
 }

@@ -15,6 +15,7 @@
 
 class Executor {
     friend struct CustomInterpolation;
+    friend struct InlineFunction;
 
     using Objects = std::vector<std::unique_ptr<Object>>;
 
@@ -43,6 +44,31 @@ private:
         float strokeWidth = 0.0f;
         bool fillEnabled = false;
         bool strokeEnabled = false;
+        float fromValue = 0.0f;
+        float toValue = 0.0f;
+        int samples = 128;
+        float extent = 5.0f;
+        float step = 1.0f;
+        float range = 5.0f;
+        float tickLength = 0.15f;
+        float headLength = 0.35f;
+        float headWidth = 0.18f;
+        float lineWidth = 0.05f;
+        float shaftWidth = 0.08f;
+        float shaftRadius = 0.06f;
+        float headRadius = 0.16f;
+        bool showTicks = true;
+        bool dashed = false;
+        float dashLength = 0.3f;
+        float gapLength = 0.2f;
+        glm::vec4 xColour = glm::vec4(1.0f);
+        glm::vec4 yColour = glm::vec4(1.0f);
+        glm::vec4 zColour = glm::vec4(1.0f);
+        glm::vec4 headColour = glm::vec4(1.0f);
+        bool hasCustomHeadColour = false;
+        glm::vec3 fromVector = glm::vec3(0.0f);
+        glm::vec3 toVector = glm::vec3(1.0f, 0.0f, 0.0f);
+        std::string plane = "xy";
     };
 
     Objects& objects;
@@ -82,6 +108,7 @@ private:
     void restartPlaylist();
 
     float evaluateInterpolation(InterpolationDeclarationNode* node, float t);
+    float evaluateInlineFunction(ExpressionNode* node, const std::string& parameter, float t);
     float evaluateNumber(ExpressionNode* node, Variables* variables = nullptr);
     float evaluateDuration(ExpressionNode* node);
     glm::vec3 evaluateVector(ExpressionNode* node);
@@ -89,6 +116,9 @@ private:
     static SavedObjectState captureObjectState(Object* object);
     static void restoreObjectState(Object* object, SavedObjectState& state);
     float getPropertyNumber(ObjectExpressionNode* properties, std::string key, float fallback);
+    glm::vec3 getPropertyVector(ObjectExpressionNode* properties, std::string key, glm::vec3 fallback);
+    std::string getPropertyString(ObjectExpressionNode* properties, std::string key, std::string fallback);
+    glm::vec4 getPropertyColour(ObjectExpressionNode* properties, std::string key, glm::vec4 fallback);
     std::array<bool, 3> getVectorAxes(ExpressionNode* node);
     std::array<InterpolationFunction, 3> getAxisInterpolations(
         const std::unordered_map<std::string, std::string>& interpolationMap,

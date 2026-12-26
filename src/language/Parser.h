@@ -39,6 +39,7 @@ private:
     std::unique_ptr<IdentifierNode> parseIdentifierExpression();
     std::unique_ptr<ObjectExpressionNode> parseObjectExpression();
     std::unique_ptr<TupleExpressionNode> parseTupleExpression();
+    std::unique_ptr<FunctionLiteralNode> parseFunctionLiteral();
 
     std::unique_ptr<PreloadDeclarationNode> parsePreloadDeclaration();
     std::unique_ptr<SettingsDeclarationNode> parseSettingsDeclaration();
@@ -64,6 +65,7 @@ private:
                           std::unordered_map<std::string, std::string>& interpolationMap);
 
     bool isObjectExpressionStart();
+    bool isFunctionLiteralStart();
     bool isStatementEnd();
     void skipSeparators();
     

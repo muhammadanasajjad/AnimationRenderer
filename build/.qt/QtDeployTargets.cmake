@@ -1,0 +1,2 @@
+set(__QT_DEPLOY_TARGET_AnimationRasteriser_FILE /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/build/AnimationRasteriser)
+set(__QT_DEPLOY_TARGET_AnimationRasteriser_TYPE EXECUTABLE)

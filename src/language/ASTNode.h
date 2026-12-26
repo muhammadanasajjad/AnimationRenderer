@@ -36,7 +36,8 @@ enum class ASTNodeType {
     UnitExpression,
     ObjectExpression,
     TupleExpression,
-    FunctionCallExpression
+    FunctionCallExpression,
+    FunctionLiteralExpression
 };
 
 class ASTNode {
@@ -157,6 +158,17 @@ public:
 
     ASTNodeType getType() const override {
         return ASTNodeType::FunctionCallExpression;
+    }
+};
+
+class FunctionLiteralNode : public ExpressionNode {
+public:
+    std::string functionName;
+    std::string parameter;
+    std::unique_ptr<ExpressionNode> body;
+
+    ASTNodeType getType() const override {
+        return ASTNodeType::FunctionLiteralExpression;
     }
 };
 

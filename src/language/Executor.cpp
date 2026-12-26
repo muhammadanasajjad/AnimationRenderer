@@ -12,9 +12,16 @@
 
 #include "ParseError.h"
 
-bool isNameInList(std::string name, std::vector<std::string>& names) {
-    for (std::string item : names) {
-        if (item == name) {
+bool isBuiltInFunction(std::string name) {
+    std::vector<std::string> functions = {
+        "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
+        "sqrt", "abs", "exp", "log", "log10", "pow", "min", "max",
+        "floor", "ceil", "round", "sign", "radians", "degrees", "clamp", "mod"
+    };
+    
+    
+    for (std::string function : functions) {
+        if (function == name) {
             return true;
         }
     }
@@ -22,35 +29,94 @@ bool isNameInList(std::string name, std::vector<std::string>& names) {
     return false;
 }
 
-bool isBuiltInFunction(std::string name) {
-    std::vector<std::string> functions = {
-        "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
-        "sqrt", "abs", "exp", "log", "log10", "pow", "min", "max",
-        "floor", "ceil", "round", "sign", "radians", "degrees", "clamp", "mod"
-    };
-
-    return isNameInList(name, functions);
-}
-
 bool isBuiltInInterpolation(std::string name) {
     std::vector<std::string> interpolations = {
         "linear", "easeIn", "easeOut", "easeInOut"
     };
+    
+    for (std::string interpolation : interpolations) {
+        if (interpolation == name) {
+            return true;
+        }
+    }
 
-    return isNameInList(name, interpolations);
+    return false;
+}
+
+static int hexDigit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static bool parseHexColour(const std::string& text, glm::vec4& colour) {
+    if (text.size() < 4 || text[0] != '#') return false;
+
+    std::string digits = text.substr(1);
+    if (digits.size() == 3 || digits.size() == 4) {
+        std::string expanded;
+        for (char c : digits) {
+            int value = hexDigit(c);
+            if (value < 0) return false;
+            expanded.push_back(static_cast<char>(value * 16 + value));
+        }
+        digits = expanded;
+    }
+
+    if (digits.size() != 6 && digits.size() != 8) return false;
+
+    unsigned int values[4] = {0, 0, 0, 255};
+    for (size_t i = 0; i < digits.size(); i++) {
+        int digit = hexDigit(digits[i]);
+        if (digit < 0) return false;
+        values[i / 2] = values[i / 2] * 16 + static_cast<unsigned int>(digit);
+    }
+
+    colour = glm::vec4(values[0] / 255.0f, values[1] / 255.0f,
+                       values[2] / 255.0f, values[3] / 255.0f);
+    return true;
+}
+
+static bool parseNamedColour(const std::string& name, glm::vec4& colour) {
+    if (name == "red") colour = glm::vec4(1.0f, 0.2f, 0.2f, 1.0f);
+    else if (name == "green") colour = glm::vec4(0.2f, 0.9f, 0.3f, 1.0f);
+    else if (name == "blue") colour = glm::vec4(0.25f, 0.5f, 1.0f, 1.0f);
+    else if (name == "yellow") colour = glm::vec4(1.0f, 0.9f, 0.2f, 1.0f);
+    else if (name == "cyan") colour = glm::vec4(0.2f, 0.9f, 1.0f, 1.0f);
+    else if (name == "magenta" || name == "purple") colour = glm::vec4(0.9f, 0.3f, 0.9f, 1.0f);
+    else if (name == "orange") colour = glm::vec4(1.0f, 0.55f, 0.15f, 1.0f);
+    else if (name == "lime") colour = glm::vec4(0.6f, 1.0f, 0.2f, 1.0f);
+    else if (name == "teal") colour = glm::vec4(0.1f, 0.7f, 0.7f, 1.0f);
+    else if (name == "pink") colour = glm::vec4(1.0f, 0.5f, 0.7f, 1.0f);
+    else if (name == "brown") colour = glm::vec4(0.55f, 0.3f, 0.15f, 1.0f);
+    else if (name == "navy") colour = glm::vec4(0.1f, 0.15f, 0.45f, 1.0f);
+    else if (name == "white") colour = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+    else if (name == "black") colour = glm::vec4(0.05f, 0.05f, 0.05f, 1.0f);
+    else if (name == "grey" || name == "gray") colour = glm::vec4(0.5f, 0.5f, 0.5f, 1.0f);
+    else return false;
+
+    return true;
 }
 
 bool isKnownObjectType(std::string name) {
     std::vector<std::string> objectTypes = {
         "CUBE", "SQUARE", "RECTANGLE", "CUBOID", "SPHERE",
-        "CYLINDER", "ELLIPSE", "CIRCLE"
+        "CYLINDER", "ELLIPSE", "CIRCLE",
+        "ARROW2D", "ARROW3D", "AXES2D", "AXES3D",
+        "GRID", "PLANE", "LINE", "GRAPH", "VECTOR"
     };
+    
+    for (std::string objectType : objectTypes) {
+        if (objectType == name) {
+            return true;
+        }
+    }
 
-    return isNameInList(name, objectTypes);
+    return false;
 }
 
-void checkDefinedName(Token token, std::string name, std::vector<std::string>& names,
-                      std::string kind, std::string action) {
+void checkDefinedName(Token token, std::string name, std::vector<std::string>& names, std::string kind, std::string action) {
     if (name.empty()) {
         return;
     }
@@ -58,11 +124,14 @@ void checkDefinedName(Token token, std::string name, std::vector<std::string>& n
     if (kind == "interpolation" && isBuiltInInterpolation(name)) {
         return;
     }
-
-    if (!isNameInList(name, names)) {
-        throw ParseError{token, "Execution error: Undefined " + kind + " '" + name +
-                                "' in " + action + " action"};
+    
+    for (std::string names : names) {
+        if (names == name) {
+            return;
+        }
     }
+
+    throw ParseError{token, "Execution error: Undefined " + kind + " '" + name + "' in " + action + " action"};
 }
 
 class EvalValue {
@@ -142,6 +211,12 @@ public:
     static bool isShapeNumberKey(std::string key);
     static float getShapeNumber(Object* object, std::string key);
     static void setShapeNumber(Object* object, std::string key, float value);
+    static bool isShapeVectorKey(std::string key);
+    static glm::vec3 getShapeVector(Object* object, std::string key);
+    static void setShapeVector(Object* object, std::string key, glm::vec3 value);
+    static bool isShapeColourKey(std::string key);
+    static glm::vec4 getShapeColour(Object* object, std::string key);
+    static void setShapeColour(Object* object, std::string key, glm::vec4 value);
 };
 
 EvalValue EvalValue::evaluateCall(FunctionCallExpressionNode* node, EvalValue::EvalContext& context) {
@@ -305,6 +380,8 @@ EvalValue EvalValue::evaluateExpression(ExpressionNode* node, EvalValue::EvalCon
         return EvalValue::fromVector(vector);
     } else if (type == ASTNodeType::FunctionCallExpression) {
         return evaluateCall(static_cast<FunctionCallExpressionNode*>(node), context);
+    } else if (type == ASTNodeType::FunctionLiteralExpression) {
+        return EvalValue();
     }
 
     return EvalValue();
@@ -314,7 +391,13 @@ bool EvalValue::isShapeNumberKey(std::string key) {
     return key == "size" || key == "sideLength" ||
            key == "width" || key == "height" || key == "depth" ||
            key == "radius" || key == "radiusX" || key == "radiusY" ||
-           key == "strokeWidth";
+           key == "strokeWidth" || key == "shaftWidth" ||
+           key == "headLength" || key == "headWidth" ||
+           key == "shaftRadius" || key == "headRadius" ||
+           key == "length" || key == "step" || key == "tickLength" ||
+           key == "lineWidth" || key == "samples" ||
+           key == "range" || key == "extent" ||
+           key == "xMin" || key == "xMax";
 }
 
 float EvalValue::getShapeNumber(Object* object, std::string key) {
@@ -362,6 +445,76 @@ float EvalValue::getShapeNumber(Object* object, std::string key) {
 
     if (sphere && key == "radius")
         return sphere->radius;
+
+    Graph* graph = dynamic_cast<Graph*>(object);
+
+    if (graph) {
+        if (key == "xMin" || key == "from") return graph->from;
+        if (key == "xMax" || key == "to") return graph->to;
+        if (key == "samples") return static_cast<float>(graph->samples);
+    }
+
+    Line* line = dynamic_cast<Line*>(object);
+
+    if (line) {
+        if (key == "from") return line->from.x;
+        if (key == "to") return line->to.x;
+    }
+
+    Grid* grid = dynamic_cast<Grid*>(object);
+
+    if (grid) {
+        if (key == "extent") return grid->extent;
+        if (key == "step") return grid->step;
+    }
+
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
+
+    if (axes2D) {
+        if (key == "range") return axes2D->range;
+        if (key == "step") return axes2D->step;
+        if (key == "tickLength") return axes2D->tickLength;
+        if (key == "headLength") return axes2D->headLength;
+        if (key == "headWidth") return axes2D->headWidth;
+        if (key == "lineWidth" || key == "strokeWidth") return axes2D->lineWidth;
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D) {
+        if (key == "length") return glm::length(arrow2D->to - arrow2D->from);
+        if (key == "shaftWidth" || key == "strokeWidth") return arrow2D->shaftWidth;
+        if (key == "headLength") return arrow2D->headLength;
+        if (key == "headWidth") return arrow2D->headWidth;
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D) {
+        if (key == "length") return glm::length(arrow3D->to - arrow3D->from);
+        if (key == "shaftRadius" || key == "strokeWidth") return arrow3D->shaftRadius;
+        if (key == "headRadius") return arrow3D->headRadius;
+        if (key == "headLength") return arrow3D->headLength;
+    }
+
+    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
+
+    if (axes3D) {
+        if (key == "range") return axes3D->range;
+        if (key == "step") return axes3D->step;
+        if (key == "tickLength") return axes3D->tickLength;
+        if (key == "headLength") return axes3D->headLength;
+        if (key == "headRadius") return axes3D->headRadius;
+        if (key == "shaftRadius" || key == "strokeWidth") return axes3D->shaftRadius;
+    }
+
+    Plane3D* plane3D = dynamic_cast<Plane3D*>(object);
+
+    if (plane3D) {
+        if (key == "width") return plane3D->width;
+        if (key == "height") return plane3D->height;
+        if (key == "step") return plane3D->step;
+    }
 
     Shapes* shape = dynamic_cast<Shapes*>(object);
 
@@ -461,6 +614,80 @@ void EvalValue::setShapeNumber(Object* object, std::string key, float value) {
         return;
     }
 
+    Graph* graph = dynamic_cast<Graph*>(object);
+
+    if (graph) {
+        if (key == "xMin" || key == "from") { graph->from = value; graph->rebuildPath(); return; }
+        if (key == "xMax" || key == "to") { graph->to = value; graph->rebuildPath(); return; }
+        if (key == "samples") { graph->samples = glm::max(2, static_cast<int>(value)); graph->rebuildPath(); return; }
+    }
+
+    Grid* grid = dynamic_cast<Grid*>(object);
+
+    if (grid) {
+        if (key == "extent") { grid->extent = glm::max(0.0f, value); grid->rebuildPath(); return; }
+        if (key == "step") { grid->step = glm::max(1e-3f, value); grid->rebuildPath(); return; }
+    }
+
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
+
+    if (axes2D) {
+        if (key == "range") { axes2D->range = glm::max(0.0f, value); return; }
+        if (key == "step") { axes2D->step = glm::max(1e-3f, value); return; }
+        if (key == "tickLength") { axes2D->tickLength = value; return; }
+        if (key == "headLength") { axes2D->headLength = value; return; }
+        if (key == "headWidth") { axes2D->headWidth = value; return; }
+        if (key == "lineWidth" || key == "strokeWidth") { axes2D->lineWidth = value; return; }
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D) {
+        if (key == "length") {
+            glm::vec3 delta = arrow2D->to - arrow2D->from;
+            glm::vec3 direction = glm::length(delta) > 1e-6f ? glm::normalize(delta) : glm::vec3(1.0f, 0.0f, 0.0f);
+            arrow2D->to = arrow2D->from + direction * glm::max(0.0f, value);
+            return;
+        }
+        if (key == "shaftWidth" || key == "strokeWidth") { arrow2D->shaftWidth = value; return; }
+        if (key == "headLength") { arrow2D->headLength = value; return; }
+        if (key == "headWidth") { arrow2D->headWidth = value; return; }
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D) {
+        if (key == "length") {
+            glm::vec3 delta = arrow3D->to - arrow3D->from;
+            glm::vec3 direction = glm::length(delta) > 1e-6f ? glm::normalize(delta) : glm::vec3(1.0f, 0.0f, 0.0f);
+            arrow3D->to = arrow3D->from + direction * glm::max(0.0f, value);
+            arrow3D->rebuildMesh();
+            return;
+        }
+        if (key == "shaftRadius" || key == "strokeWidth") { arrow3D->shaftRadius = value; arrow3D->rebuildMesh(); return; }
+        if (key == "headRadius") { arrow3D->headRadius = value; arrow3D->rebuildMesh(); return; }
+        if (key == "headLength") { arrow3D->headLength = value; arrow3D->rebuildMesh(); return; }
+    }
+
+    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
+
+    if (axes3D) {
+        if (key == "range") { axes3D->range = glm::max(0.0f, value); axes3D->rebuildMesh(); return; }
+        if (key == "step") { axes3D->step = glm::max(1e-3f, value); axes3D->rebuildMesh(); return; }
+        if (key == "tickLength") { axes3D->tickLength = value; axes3D->rebuildMesh(); return; }
+        if (key == "headLength") { axes3D->headLength = value; axes3D->rebuildMesh(); return; }
+        if (key == "headRadius") { axes3D->headRadius = value; axes3D->rebuildMesh(); return; }
+        if (key == "shaftRadius" || key == "strokeWidth") { axes3D->shaftRadius = value; axes3D->rebuildMesh(); return; }
+    }
+
+    Plane3D* plane3D = dynamic_cast<Plane3D*>(object);
+
+    if (plane3D) {
+        if (key == "width") { plane3D->width = glm::max(0.0f, value); plane3D->rebuildMesh(); return; }
+        if (key == "height") { plane3D->height = glm::max(0.0f, value); plane3D->rebuildMesh(); return; }
+        if (key == "step") { plane3D->step = glm::max(0.0f, value); plane3D->rebuildMesh(); return; }
+    }
+
     Shapes* shape = dynamic_cast<Shapes*>(object);
 
     if (!shape)
@@ -472,6 +699,154 @@ void EvalValue::setShapeNumber(Object* object, std::string key, float value) {
         shape->fill.enabled = value != 0.0f;
     } else if (key == "stroke") {
         shape->stroke.enabled = value != 0.0f;
+    }
+}
+
+bool EvalValue::isShapeVectorKey(std::string key) {
+    return key == "from" || key == "to" || key == "components";
+}
+
+glm::vec3 EvalValue::getShapeVector(Object* object, std::string key) {
+    Line* line = dynamic_cast<Line*>(object);
+
+    if (line) {
+        if (key == "from") return line->from;
+        if (key == "to") return line->to;
+        if (key == "components") return line->to - line->from;
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D) {
+        if (key == "from") return arrow2D->from;
+        if (key == "to") return arrow2D->to;
+        if (key == "components") return arrow2D->to - arrow2D->from;
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D) {
+        if (key == "from") return arrow3D->from;
+        if (key == "to") return arrow3D->to;
+        if (key == "components") return arrow3D->to - arrow3D->from;
+    }
+
+    return glm::vec3(0.0f);
+}
+
+void EvalValue::setShapeVector(Object* object, std::string key, glm::vec3 value) {
+    Line* line = dynamic_cast<Line*>(object);
+
+    if (line) {
+        if (key == "from") line->from = value;
+        else if (key == "to") line->to = value;
+        else if (key == "components") line->to = line->from + value;
+        line->rebuildPath();
+        return;
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D) {
+        if (key == "from") arrow2D->from = value;
+        else if (key == "to") arrow2D->to = value;
+        else if (key == "components") arrow2D->to = arrow2D->from + value;
+        arrow2D->rebuildOutline();
+        return;
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D) {
+        if (key == "from") arrow3D->from = value;
+        else if (key == "to") arrow3D->to = value;
+        else if (key == "components") arrow3D->to = arrow3D->from + value;
+        arrow3D->rebuildMesh();
+    }
+}
+
+bool EvalValue::isShapeColourKey(std::string key) {
+    return key == "xColour" || key == "xColor" ||
+           key == "yColour" || key == "yColor" ||
+           key == "zColour" || key == "zColor" ||
+           key == "headColour" || key == "headColor" ||
+           key == "fillColour" || key == "fillColor" ||
+           key == "strokeColour" || key == "strokeColor";
+}
+
+glm::vec4 EvalValue::getShapeColour(Object* object, std::string key) {
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
+
+    if (axes2D) {
+        if (key == "xColour" || key == "xColor") return axes2D->xColour;
+        if (key == "yColour" || key == "yColor") return axes2D->yColour;
+    }
+
+    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
+
+    if (axes3D) {
+        if (key == "xColour" || key == "xColor") return axes3D->xColour;
+        if (key == "yColour" || key == "yColor") return axes3D->yColour;
+        if (key == "zColour" || key == "zColor") return axes3D->zColour;
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D && (key == "headColour" || key == "headColor"))
+        return arrow2D->headColour;
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D && (key == "headColour" || key == "headColor"))
+        return arrow3D->headColour;
+
+    Shapes* shape = dynamic_cast<Shapes*>(object);
+
+    if (shape) {
+        if (key == "fillColour" || key == "fillColor") return shape->fill.material.albedo;
+        if (key == "strokeColour" || key == "strokeColor") return shape->stroke.material.albedo;
+    }
+
+    return glm::vec4(1.0f);
+}
+
+void EvalValue::setShapeColour(Object* object, std::string key, glm::vec4 value) {
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
+
+    if (axes2D) {
+        if (key == "xColour" || key == "xColor") { axes2D->xColour = value; return; }
+        if (key == "yColour" || key == "yColor") { axes2D->yColour = value; return; }
+    }
+
+    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
+
+    if (axes3D) {
+        if (key == "xColour" || key == "xColor") { axes3D->xColour = value; return; }
+        if (key == "yColour" || key == "yColor") { axes3D->yColour = value; return; }
+        if (key == "zColour" || key == "zColor") { axes3D->zColour = value; return; }
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D && (key == "headColour" || key == "headColor")) {
+        arrow2D->headColour = value;
+        arrow2D->hasCustomHeadColour = true;
+        return;
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D && (key == "headColour" || key == "headColor")) {
+        arrow3D->headColour = value;
+        arrow3D->hasCustomHeadColour = true;
+        return;
+    }
+
+    Shapes* shape = dynamic_cast<Shapes*>(object);
+
+    if (shape) {
+        if (key == "fillColour" || key == "fillColor") shape->fill.material.albedo = value;
+        else if (key == "strokeColour" || key == "strokeColor") shape->stroke.material.albedo = value;
     }
 }
 
@@ -491,6 +866,98 @@ Executor::SavedObjectState Executor::captureObjectState(Object* object) {
         state.strokeWidth = shape->stroke.width;
         state.fillEnabled = shape->fill.enabled;
         state.strokeEnabled = shape->stroke.enabled;
+    }
+
+    Polyline* polyline = dynamic_cast<Polyline*>(object);
+
+    if (polyline) {
+        state.dashed = polyline->dashed;
+        state.dashLength = polyline->dashLength;
+        state.gapLength = polyline->gapLength;
+    }
+
+    Graph* graph = dynamic_cast<Graph*>(object);
+
+    if (graph) {
+        state.fromValue = graph->from;
+        state.toValue = graph->to;
+        state.samples = graph->samples;
+    }
+
+    Line* line = dynamic_cast<Line*>(object);
+
+    if (line) {
+        state.fromVector = line->from;
+        state.toVector = line->to;
+    }
+
+    Grid* grid = dynamic_cast<Grid*>(object);
+
+    if (grid) {
+        state.extent = grid->extent;
+        state.step = grid->step;
+    }
+
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
+
+    if (axes2D) {
+        state.range = axes2D->range;
+        state.step = axes2D->step;
+        state.tickLength = axes2D->tickLength;
+        state.headLength = axes2D->headLength;
+        state.headWidth = axes2D->headWidth;
+        state.lineWidth = axes2D->lineWidth;
+        state.showTicks = axes2D->showTicks;
+        state.xColour = axes2D->xColour;
+        state.yColour = axes2D->yColour;
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D) {
+        state.fromVector = arrow2D->from;
+        state.toVector = arrow2D->to;
+        state.shaftWidth = arrow2D->shaftWidth;
+        state.headLength = arrow2D->headLength;
+        state.headWidth = arrow2D->headWidth;
+        state.headColour = arrow2D->headColour;
+        state.hasCustomHeadColour = arrow2D->hasCustomHeadColour;
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D) {
+        state.fromVector = arrow3D->from;
+        state.toVector = arrow3D->to;
+        state.shaftRadius = arrow3D->shaftRadius;
+        state.headRadius = arrow3D->headRadius;
+        state.headLength = arrow3D->headLength;
+        state.headColour = arrow3D->headColour;
+        state.hasCustomHeadColour = arrow3D->hasCustomHeadColour;
+    }
+
+    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
+
+    if (axes3D) {
+        state.range = axes3D->range;
+        state.step = axes3D->step;
+        state.tickLength = axes3D->tickLength;
+        state.headLength = axes3D->headLength;
+        state.headRadius = axes3D->headRadius;
+        state.shaftRadius = axes3D->shaftRadius;
+        state.showTicks = axes3D->showTicks;
+        state.xColour = axes3D->xColour;
+        state.yColour = axes3D->yColour;
+        state.zColour = axes3D->zColour;
+    }
+
+    Plane3D* plane3D = dynamic_cast<Plane3D*>(object);
+
+    if (plane3D) {
+        state.width = plane3D->width;
+        state.height = plane3D->height;
+        state.step = plane3D->step;
+        state.plane = plane3D->plane;
     }
 
     Square* square = dynamic_cast<Square*>(object);
@@ -557,6 +1024,105 @@ void Executor::restoreObjectState(Object* object, SavedObjectState& state) {
         shape->stroke.width = state.strokeWidth;
         shape->fill.enabled = state.fillEnabled;
         shape->stroke.enabled = state.strokeEnabled;
+    }
+
+    Polyline* polyline = dynamic_cast<Polyline*>(object);
+
+    if (polyline) {
+        polyline->dashed = state.dashed;
+        polyline->dashLength = state.dashLength;
+        polyline->gapLength = state.gapLength;
+    }
+
+    Graph* graph = dynamic_cast<Graph*>(object);
+
+    if (graph) {
+        graph->from = state.fromValue;
+        graph->to = state.toValue;
+        graph->samples = state.samples;
+        graph->rebuildPath();
+    }
+
+    Line* line = dynamic_cast<Line*>(object);
+
+    if (line) {
+        line->from = state.fromVector;
+        line->to = state.toVector;
+        line->rebuildPath();
+    }
+
+    Grid* grid = dynamic_cast<Grid*>(object);
+
+    if (grid) {
+        grid->extent = state.extent;
+        grid->step = state.step;
+        grid->rebuildPath();
+    }
+
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
+
+    if (axes2D) {
+        axes2D->range = state.range;
+        axes2D->step = state.step;
+        axes2D->tickLength = state.tickLength;
+        axes2D->headLength = state.headLength;
+        axes2D->headWidth = state.headWidth;
+        axes2D->lineWidth = state.lineWidth;
+        axes2D->showTicks = state.showTicks;
+        axes2D->xColour = state.xColour;
+        axes2D->yColour = state.yColour;
+    }
+
+    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
+
+    if (arrow2D) {
+        arrow2D->from = state.fromVector;
+        arrow2D->to = state.toVector;
+        arrow2D->shaftWidth = state.shaftWidth;
+        arrow2D->headLength = state.headLength;
+        arrow2D->headWidth = state.headWidth;
+        arrow2D->headColour = state.headColour;
+        arrow2D->hasCustomHeadColour = state.hasCustomHeadColour;
+        arrow2D->rebuildOutline();
+    }
+
+    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
+
+    if (arrow3D) {
+        arrow3D->from = state.fromVector;
+        arrow3D->to = state.toVector;
+        arrow3D->shaftRadius = state.shaftRadius;
+        arrow3D->headRadius = state.headRadius;
+        arrow3D->headLength = state.headLength;
+        arrow3D->headColour = state.headColour;
+        arrow3D->hasCustomHeadColour = state.hasCustomHeadColour;
+        arrow3D->rebuildMesh();
+    }
+
+    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
+
+    if (axes3D) {
+        axes3D->range = state.range;
+        axes3D->step = state.step;
+        axes3D->tickLength = state.tickLength;
+        axes3D->headLength = state.headLength;
+        axes3D->headRadius = state.headRadius;
+        axes3D->shaftRadius = state.shaftRadius;
+        axes3D->showTicks = state.showTicks;
+        axes3D->xColour = state.xColour;
+        axes3D->yColour = state.yColour;
+        axes3D->zColour = state.zColour;
+        axes3D->rebuildMesh();
+    }
+
+    Plane3D* plane3D = dynamic_cast<Plane3D*>(object);
+
+    if (plane3D) {
+        plane3D->width = state.width;
+        plane3D->height = state.height;
+        plane3D->step = state.step;
+        plane3D->plane = state.plane;
+        plane3D->rebuildMesh();
     }
 
     Square* square = dynamic_cast<Square*>(object);
@@ -629,7 +1195,8 @@ void Executor::validateExpression(ExpressionNode* node, std::string parameterNam
     if (type == ASTNodeType::IdentifierExpression) {
         IdentifierNode* identifier = static_cast<IdentifierNode*>(node);
         std::string name = identifier->name;
-        if (name == parameterName || name == "pi" || name == "e") {
+        if (name == parameterName || name == "pi" || name == "e" ||
+            name == "true" || name == "false") {
             return;
         }
 
@@ -641,7 +1208,15 @@ void Executor::validateExpression(ExpressionNode* node, std::string parameterNam
         if (call->callee && call->callee->getType() == ASTNodeType::IdentifierExpression) {
             IdentifierNode* callee = static_cast<IdentifierNode*>(call->callee.get());
             std::string name = callee->name;
-            if (!isBuiltInFunction(name) && !isNameInList(name, interpolationNames)) {
+            
+            bool knownInterpolation = false;
+            for (std::string interpolationName : interpolationNames) {
+                if (interpolationName == name) {
+                    knownInterpolation = true;
+                }
+            }
+            
+            if (!isBuiltInFunction(name) && !knownInterpolation) {
                 throw ParseError{callee->token, "Execution error: Undefined function or interpolation '" + name + "'"};
             }
         } else {
@@ -686,6 +1261,12 @@ void Executor::validateExpression(ExpressionNode* node, std::string parameterNam
         for (std::unique_ptr<ExpressionNode>& element : expression->elements) {
             validateExpression(element.get(), parameterName, interpolationNames);
         }
+        return;
+    }
+
+    if (type == ASTNodeType::FunctionLiteralExpression) {
+        FunctionLiteralNode* expression = static_cast<FunctionLiteralNode*>(node);
+        validateExpression(expression->body.get(), expression->parameter, interpolationNames);
     }
 }
 
@@ -800,9 +1381,16 @@ void Executor::validateProgram(ProgramNode* program) {
         } else if (type == ASTNodeType::PlayAction) {
             PlayActionNode* play = static_cast<PlayActionNode*>(child.get());
             std::string scene = play->scene;
-            if (!isNameInList(scene, sceneNames)) {
-                throw ParseError{play->token, "Execution error: Undefined scene '" + scene +
-                                              "' in play action"};
+            
+            bool knownScene = false;
+            for (std::string sceneName : sceneNames) {
+                if (sceneName == scene) {
+                    knownScene = true;
+                }
+            }
+            
+            if (!knownScene) {
+                throw ParseError{play->token, "Execution error: Undefined scene '" + scene + "' in play action"};
             }
         } else if (type == ASTNodeType::SettingsDeclaration) {
             SettingsDeclarationNode* settings = static_cast<SettingsDeclarationNode*>(child.get());
@@ -958,10 +1546,30 @@ struct CustomInterpolation {
     }
 };
 
+struct InlineFunction {
+    Executor* executor;
+    ExpressionNode* body;
+    std::string parameter;
+
+    float operator()(float t) const {
+        return executor->evaluateInlineFunction(body, parameter, t);
+    }
+};
+
 float Executor::evaluateInterpolation(InterpolationDeclarationNode* node, float t) {
     Variables variables;
     variables[node->parameter] = t;
     return evaluateNumber(node->function.get(), &variables);
+}
+
+float Executor::evaluateInlineFunction(ExpressionNode* node, const std::string& parameter, float t) {
+    Variables variables;
+    variables[parameter] = t;
+    return evaluateNumber(node, &variables);
+}
+
+static float zeroFunction(float) {
+    return 0.0f;
 }
 
 void Executor::executeInterpolationDeclaration(InterpolationDeclarationNode* node) {
@@ -985,7 +1593,7 @@ void Executor::executeFadeAction(FadeActionNode* node) {
 
     timeline->seek(currentTime);
 
-    float duration = node->duration ? evaluateDuration(node->duration.get()) : 0.0f;
+    float duration = node->duration ? evaluateDuration(node->duration.get()) : 0.5f;
     float startOpacity = node->isFadeIn ? 0.0f : objects[index]->colourMask.w;
     float endOpacity = node->isFadeIn ? 1.0f : 0.0f;
 
@@ -1151,6 +1759,26 @@ struct ShapeNumberPropertyUpdater {
     }
 };
 
+struct ShapeVectorPropertyUpdater {
+    std::string key;
+    glm::vec3 startValue;
+    glm::vec3 endValue;
+
+    void operator()(Object* target, float progress) const {
+        EvalValue::setShapeVector(target, key, glm::mix(startValue, endValue, progress));
+    }
+};
+
+struct ShapeColourPropertyUpdater {
+    std::string key;
+    glm::vec4 startValue;
+    glm::vec4 endValue;
+
+    void operator()(Object* target, float progress) const {
+        EvalValue::setShapeColour(target, key, glm::mix(startValue, endValue, progress));
+    }
+};
+
 void Executor::executeEditAction(EditActionNode* node) {
     if (!node || !node->properties ||
         node->properties->getType() != ASTNodeType::ObjectExpression) {
@@ -1212,15 +1840,46 @@ void Executor::executeEditAction(EditActionNode* node) {
             animation->interpolation = getMappedInterpolation(
                 node->interpolationMap, key, interpolation);
             timeline->addAnimation(std::move(animation));
-        } else if (EvalValue::isShapeNumberKey(key)) {
-            float startValue = EvalValue::getShapeNumber(object, key);
+        } else if (EvalValue::isShapeColourKey(key)) {
+            glm::vec4 startValue = EvalValue::getShapeColour(object, key);
+            glm::vec4 endValue = evaluateColor(expression, startValue);
+
+            auto animation = std::make_unique<PropertyAnimation>(
+                index,
+                currentTime,
+                duration,
+                ShapeColourPropertyUpdater{key, startValue, endValue}
+            );
+            animation->interpolation = getMappedInterpolation(
+                node->interpolationMap, key, interpolation);
+            timeline->addAnimation(std::move(animation));
+        } else if (EvalValue::isShapeVectorKey(key) && !dynamic_cast<Graph*>(object)) {
+            glm::vec3 startValue = EvalValue::getShapeVector(object, key);
+            glm::vec3 endValue = evaluateVector(expression);
+
+            auto animation = std::make_unique<PropertyAnimation>(
+                index,
+                currentTime,
+                duration,
+                ShapeVectorPropertyUpdater{key, startValue, endValue}
+            );
+            animation->interpolation = getMappedInterpolation(
+                node->interpolationMap, key, interpolation);
+            timeline->addAnimation(std::move(animation));
+        } else if (EvalValue::isShapeNumberKey(key) ||
+                   (dynamic_cast<Graph*>(object) && (key == "from" || key == "to"))) {
+            std::string numberKey = key;
+            if (dynamic_cast<Graph*>(object) && key == "from") numberKey = "xMin";
+            if (dynamic_cast<Graph*>(object) && key == "to") numberKey = "xMax";
+
+            float startValue = EvalValue::getShapeNumber(object, numberKey);
             float endValue = evaluateNumber(expression);
 
             auto animation = std::make_unique<PropertyAnimation>(
                 index,
                 currentTime,
                 duration,
-                ShapeNumberPropertyUpdater{key, startValue, endValue}
+                ShapeNumberPropertyUpdater{numberKey, startValue, endValue}
             );
             animation->interpolation = getMappedInterpolation(
                 node->interpolationMap, key, interpolation);
@@ -1281,6 +1940,17 @@ glm::vec3 Executor::evaluateVector(ExpressionNode* node) {
     return EvalValue::evaluateExpression(node, context).asVector();
 }
 
+static glm::vec4 resolveColour(EvalValue value, glm::vec4 fallback) {
+    if (value.kind == EvalValue::Kind::String) {
+        glm::vec4 colour;
+        if (parseHexColour(value.text, colour) || parseNamedColour(value.text, colour))
+            return colour;
+        return fallback;
+    }
+
+    return value.asColor();
+}
+
 glm::vec4 Executor::evaluateColor(ExpressionNode* node, glm::vec4 fallback) {
     if (!node) {
         return fallback;
@@ -1290,10 +1960,10 @@ glm::vec4 Executor::evaluateColor(ExpressionNode* node, glm::vec4 fallback) {
     context.interpolations = &interpolations;
     EvalValue value = EvalValue::evaluateExpression(node, context);
 
-    if (value.kind == EvalValue::Kind::None || value.kind == EvalValue::Kind::String)
+    if (value.kind == EvalValue::Kind::None)
         return fallback;
 
-    return value.asColor();
+    return resolveColour(value, fallback);
 }
 
 float Executor::getPropertyNumber(ObjectExpressionNode* properties, std::string key, float fallback) {
@@ -1304,6 +1974,55 @@ float Executor::getPropertyNumber(ObjectExpressionNode* properties, std::string 
     for (auto& entry : properties->properties) {
         if (entry.first == key) {
             return evaluateNumber(entry.second.get());
+        }
+    }
+
+    return fallback;
+}
+
+glm::vec3 Executor::getPropertyVector(ObjectExpressionNode* properties, std::string key, glm::vec3 fallback) {
+    if (!properties) {
+        return fallback;
+    }
+
+    for (auto& entry : properties->properties) {
+        if (entry.first == key) {
+            return evaluateVector(entry.second.get());
+        }
+    }
+
+    return fallback;
+}
+
+std::string Executor::getPropertyString(ObjectExpressionNode* properties, std::string key, std::string fallback) {
+    if (!properties) {
+        return fallback;
+    }
+
+    for (auto& entry : properties->properties) {
+        if (entry.first != key || !entry.second) continue;
+
+        if (entry.second->getType() == ASTNodeType::StringLiteral) {
+            return static_cast<StringLiteralNode*>(entry.second.get())->value;
+        }
+
+        if (entry.second->getType() == ASTNodeType::IdentifierExpression) {
+            std::string name = static_cast<IdentifierNode*>(entry.second.get())->name;
+            if (name == "true" || name == "false") return name;
+        }
+    }
+
+    return fallback;
+}
+
+glm::vec4 Executor::getPropertyColour(ObjectExpressionNode* properties, std::string key, glm::vec4 fallback) {
+    if (!properties) {
+        return fallback;
+    }
+
+    for (auto& entry : properties->properties) {
+        if (entry.first == key) {
+            return evaluateColor(entry.second.get(), fallback);
         }
     }
 
@@ -1461,6 +2180,97 @@ std::unique_ptr<Object> Executor::createObject(std::string objectType, ObjectExp
             getPropertyNumber(properties, "radiusY", radius),
             glm::vec3(0.0f)
         );
+    } else if (objectType == "ARROW2D" || objectType == "VECTOR") {
+        glm::vec3 from = getPropertyVector(properties, "from", glm::vec3(0.0f));
+        glm::vec3 components = getPropertyVector(properties, "components", glm::vec3(1.0f, 0.0f, 0.0f));
+        glm::vec3 to = getPropertyVector(properties, "to", from + components);
+
+        auto arrow = std::make_unique<Arrow2D>(
+            from, to, getPropertyNumber(properties, "shaftWidth", 0.08f));
+        arrow->headLength = getPropertyNumber(properties, "headLength", 0.35f);
+        arrow->headWidth = getPropertyNumber(properties, "headWidth", 0.25f);
+        arrow->headColour = getPropertyColour(properties, "headColour", glm::vec4(1.0f));
+        arrow->hasCustomHeadColour = properties->properties.count("headColour") ||
+                                     properties->properties.count("headColor");
+        object = std::move(arrow);
+    } else if (objectType == "ARROW3D") {
+        glm::vec3 from = getPropertyVector(properties, "from", glm::vec3(0.0f));
+        glm::vec3 components = getPropertyVector(properties, "components", glm::vec3(1.0f, 0.0f, 0.0f));
+        glm::vec3 to = getPropertyVector(properties, "to", from + components);
+
+        auto arrow = std::make_unique<Arrow3D>(
+            from, to, getPropertyNumber(properties, "shaftRadius", 0.06f));
+        arrow->headRadius = getPropertyNumber(properties, "headRadius", 0.18f);
+        arrow->headLength = getPropertyNumber(properties, "headLength", 0.4f);
+        arrow->headColour = getPropertyColour(properties, "headColour", glm::vec4(1.0f));
+        arrow->hasCustomHeadColour = properties->properties.count("headColour") ||
+                                     properties->properties.count("headColor");
+        object = std::move(arrow);
+    } else if (objectType == "AXES2D") {
+        auto axes = std::make_unique<Axes2D>(
+            getPropertyNumber(properties, "range", 5.0f),
+            getPropertyNumber(properties, "step", 1.0f));
+        axes->tickLength = getPropertyNumber(properties, "tickLength", 0.15f);
+        axes->headLength = getPropertyNumber(properties, "headLength", 0.35f);
+        axes->headWidth = getPropertyNumber(properties, "headWidth", 0.18f);
+        axes->lineWidth = getPropertyNumber(properties, "lineWidth", 0.05f);
+        axes->xColour = getPropertyColour(properties, "xColour", axes->xColour);
+        axes->yColour = getPropertyColour(properties, "yColour", axes->yColour);
+        axes->showTicks = getPropertyString(properties, "showTicks", "true") != "false";
+        object = std::move(axes);
+    } else if (objectType == "AXES3D") {
+        auto axes = std::make_unique<Axes3D>(
+            getPropertyNumber(properties, "range", 5.0f),
+            getPropertyNumber(properties, "step", 1.0f));
+        axes->tickLength = getPropertyNumber(properties, "tickLength", 0.15f);
+        axes->headLength = getPropertyNumber(properties, "headLength", 0.4f);
+        axes->headRadius = getPropertyNumber(properties, "headRadius", 0.16f);
+        axes->shaftRadius = getPropertyNumber(properties, "shaftRadius", 0.04f);
+        axes->xColour = getPropertyColour(properties, "xColour", axes->xColour);
+        axes->yColour = getPropertyColour(properties, "yColour", axes->yColour);
+        axes->zColour = getPropertyColour(properties, "zColour", axes->zColour);
+        axes->showTicks = getPropertyString(properties, "showTicks", "true") != "false";
+        axes->rebuildMesh();
+        object = std::move(axes);
+    } else if (objectType == "GRID") {
+        auto grid = std::make_unique<Grid>(
+            getPropertyNumber(properties, "extent", 5.0f),
+            getPropertyNumber(properties, "step", 1.0f),
+            getPropertyNumber(properties, "strokeWidth", 0.02f));
+        grid->dashed = getPropertyString(properties, "dashed", "false") == "true";
+        object = std::move(grid);
+    } else if (objectType == "LINE") {
+        auto line = std::make_unique<Line>(
+            getPropertyVector(properties, "from", glm::vec3(0.0f)),
+            getPropertyVector(properties, "to", glm::vec3(1.0f, 0.0f, 0.0f)),
+            getPropertyNumber(properties, "strokeWidth", 0.05f));
+        line->dashed = getPropertyString(properties, "dashed", "false") == "true";
+        line->dashLength = getPropertyNumber(properties, "dashLength", 0.3f);
+        line->gapLength = getPropertyNumber(properties, "gapLength", 0.2f);
+        object = std::move(line);
+    } else if (objectType == "PLANE") {
+        object = std::make_unique<Plane3D>(
+            getPropertyNumber(properties, "width", 10.0f),
+            getPropertyNumber(properties, "height", 10.0f),
+            getPropertyString(properties, "plane", "xy"),
+            getPropertyNumber(properties, "step", 0.0f));
+    } else if (objectType == "GRAPH") {
+        auto it = properties->properties.find("function");
+        std::function<float(float)> function = zeroFunction;
+
+        if (it != properties->properties.end() &&
+            it->second && it->second->getType() == ASTNodeType::FunctionLiteralExpression) {
+            FunctionLiteralNode* literal = static_cast<FunctionLiteralNode*>(it->second.get());
+            function = InlineFunction{this, literal->body.get(), literal->parameter};
+        }
+
+        auto graph = std::make_unique<Graph>(
+            function,
+            getPropertyNumber(properties, "from", -5.0f),
+            getPropertyNumber(properties, "to", 5.0f),
+            static_cast<int>(getPropertyNumber(properties, "samples", 128.0f)),
+            getPropertyNumber(properties, "strokeWidth", 0.05f));
+        object = std::move(graph);
     } else {
         return nullptr;
     }
@@ -1475,8 +2285,10 @@ void Executor::applyObjectProperties(Object* object, ObjectExpressionNode* prope
     }
 
     Shapes* shape = dynamic_cast<Shapes*>(object);
+    Polyline* polyline = dynamic_cast<Polyline*>(object);
+    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
 
-    if (shape) {
+    if (shape && !polyline && !axes2D) {
         shape->fill.enabled = true;
         shape->stroke.enabled = false;
         shape->fill.material.albedo = glm::vec4(1.0f);
@@ -1495,14 +2307,14 @@ void Executor::applyObjectProperties(Object* object, ObjectExpressionNode* prope
             object->transform.scale = evaluateVector(expression);
         } else if (key == "colour" || key == "color") {
             object->colourMask = evaluateColor(expression, object->colourMask);
-        } else if (key == "fillColour" || key == "fillColor") {
-            if (shape) {
-                shape->fill.material.albedo = evaluateColor(expression, shape->fill.material.albedo);
-            }
-        } else if (key == "strokeColour" || key == "strokeColor") {
-            if (shape) {
-                shape->stroke.material.albedo = evaluateColor(expression, shape->stroke.material.albedo);
-            }
+        } else if (EvalValue::isShapeColourKey(key)) {
+            EvalValue::setShapeColour(object, key,
+                evaluateColor(expression, EvalValue::getShapeColour(object, key)));
+        } else if (EvalValue::isShapeVectorKey(key)) {
+            EvalValue::setShapeVector(object, key, evaluateVector(expression));
+        } else if (key == "function" || key == "plane" || key == "dashed" ||
+                   key == "dashLength" || key == "gapLength" || key == "showTicks") {
+            continue;
         } else {
             EvalValue::setShapeNumber(object, key, evaluateNumber(expression));
         }

@@ -1,3 +1,5 @@
 /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/build/CMakeFiles/AnimationRasteriser.dir
 /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/build/CMakeFiles/edit_cache.dir
 /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/build/CMakeFiles/rebuild_cache.dir
+/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/build/CMakeFiles/AnimationRasteriser_autogen_timestamp_deps.dir
+/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/build/CMakeFiles/AnimationRasteriser_autogen.dir

@@ -19,35 +19,39 @@ uniform vec3 cameraUp;
 uniform vec3 cameraRight;
 uniform vec3 cameraPosition;
 
-vec2 projectPoint(vec3 point) {
-    vec3 pointVector = point - cameraPosition;
-    
-    float a = abs(dot(pointVector, cameraForward));
-    float b = length(pointVector);
-    
-    pointVector *= (1/a);
-    
-    float projectedX = -dot(cameraRight, pointVector) * (1/length(cameraRight)); // remove divide by length as length should be 1 as vectors should be normalised when input
-    float projectedY = dot(cameraUp, pointVector) * (1/length(cameraUp)); // same as above as these division are expensive
-    
-    vec2 projected = vec2((1+projectedX)/2, (1+projectedY)/2); // possible remove the changing to uv coordinates instead change the uv coordinates into these coordinates for each pixel
-    return projected;
+vec2 projectPoint(vec3 pointVector, float depth) {
+    float invDepth = 1.0 / abs(depth);
+    float projectedX = -dot(cameraRight, pointVector) * invDepth;
+    float projectedY = dot(cameraUp, pointVector) * invDepth;
+    return 0.5 * (vec2(projectedX, projectedY) + 1.0);
 }
 
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= triangleCount)
         return;
-    
-    float depthA = dot(triangles[index].a.xyz - cameraPosition, cameraForward);
-    float depthB = dot(triangles[index].b.xyz - cameraPosition, cameraForward);
-    float depthC = dot(triangles[index].c.xyz - cameraPosition, cameraForward);
-    triangles[index].a.xy = projectPoint(triangles[index].a.xyz);
+
+    Triangle tri = triangles[index];
+
+    vec3 pointVectorA = tri.a.xyz - cameraPosition;
+    vec3 pointVectorB = tri.b.xyz - cameraPosition;
+    vec3 pointVectorC = tri.c.xyz - cameraPosition;
+
+    float depthA = dot(pointVectorA, cameraForward);
+    float depthB = dot(pointVectorB, cameraForward);
+    float depthC = dot(pointVectorC, cameraForward);
+
+    vec2 projectedA = projectPoint(pointVectorA, depthA);
+    vec2 projectedB = projectPoint(pointVectorB, depthB);
+    vec2 projectedC = projectPoint(pointVectorC, depthC);
+
     // subtract so that triangles that are on the same plane dont have floating point imprecision errors
     // TODO: add order to objects not just using index?
-    triangles[index].a.z = depthA - index * 1e-5;
-    triangles[index].b.xy = projectPoint(triangles[index].b.xyz);
-    triangles[index].b.z = depthB - index * 1e-5;
-    triangles[index].c.xy = projectPoint(triangles[index].c.xyz);
-    triangles[index].c.z = depthC - index * 1e-5;
+    float bias = float(index) * 1e-5;
+
+    tri.a = vec4(projectedA, depthA - bias, tri.a.w);
+    tri.b = vec4(projectedB, depthB - bias, tri.b.w);
+    tri.c = vec4(projectedC, depthC - bias, tri.c.w);
+
+    triangles[index] = tri;
 }

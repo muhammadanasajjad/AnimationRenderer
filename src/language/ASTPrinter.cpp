@@ -47,6 +47,7 @@ static std::string typeName(ASTNodeType type) {
     case ASTNodeType::ObjectExpression: return "ObjectExpression";
     case ASTNodeType::TupleExpression: return "TupleExpression";
     case ASTNodeType::FunctionCallExpression: return "FunctionCallExpression";
+    case ASTNodeType::FunctionLiteralExpression: return "FunctionLiteralExpression";
     }
 
     return "Unknown";
@@ -251,6 +252,13 @@ static std::vector<ASTPrinterChild> childrenOf(const ASTNode* node) {
 
         break;
     }
+    case ASTNodeType::FunctionLiteralExpression: {
+        const auto* expression = dynamic_cast<const FunctionLiteralNode*>(node);
+
+        addChild(children, "body", expression->body.get());
+
+        break;
+    }
     default:
         break;
     }
@@ -277,6 +285,13 @@ static std::string nodeLabel(const ASTNode* node, bool useColor) {
 
         label += " " + paint(interpolation->name, Yellow, useColor);
         label += " " + paint(interpolation->functionName + "(" + interpolation->parameter + ")", Green, useColor);
+
+        break;
+    }
+    case ASTNodeType::FunctionLiteralExpression: {
+        const auto* function = dynamic_cast<const FunctionLiteralNode*>(node);
+
+        label += " " + paint(function->functionName + "(" + function->parameter + ")", Green, useColor);
 
         break;
     }

@@ -133,28 +133,6 @@ std::unique_ptr<ExpressionNode> Parser::parseExpression(int minBinding) {
             break;
         }
 
-        if (peek().type == TokenType::OpenParenthesis) {
-
-            auto call = std::make_unique<FunctionCallExpressionNode>();
-            call->callee = std::move(left);
-
-            consume(TokenType::OpenParenthesis);
-
-            while (peek().value != ")") {
-                skipSeparators();
-
-                if (peek().value == ")")
-                    break;
-
-                call->arguments.push_back(parseExpression());
-            }
-
-            consume(TokenType::CloseParenthesis);
-
-            left = std::move(call);
-            continue;
-        }
-
         if (peek().type == TokenType::Identifier &&
             units.contains(peek().value)) {
 
@@ -208,36 +186,50 @@ std::unique_ptr<ExpressionNode> Parser::parseUnaryExpression() {
 }
 
 std::unique_ptr<ExpressionNode> Parser::parsePrimaryExpression() {
+    std::unique_ptr<ExpressionNode> primary;
+
     if (peek().value == "{") {
         if (isObjectExpressionStart())
-            return parseObjectExpression();
-
-        return parseTupleExpression();
+            primary = parseObjectExpression();
+        else
+            primary = parseTupleExpression();
+    } else if (peek().type == TokenType::IntegerLiteral) {
+        primary = parseIntegerLiteral();
+    } else if (peek().type == TokenType::FloatLiteral) {
+        primary = parseFloatLiteral();
+    } else if (peek().type == TokenType::StringLiteral) {
+        primary = parseStringLiteral();
+    } else if (peek().type == TokenType::Identifier) {
+        primary = parseIdentifierExpression();
+    } else if (peek().type == TokenType::OpenParenthesis) {
+        consume();
+        primary = parseExpression();
+        consume(TokenType::CloseParenthesis);
+    } else {
+        throw ParseError{peek(), "Expected expression, got " + describeToken(peek())};
     }
 
-    if (peek().type == TokenType::IntegerLiteral)
-        return parseIntegerLiteral();
+    while (peek().type == TokenType::OpenParenthesis) {
+        auto call = std::make_unique<FunctionCallExpressionNode>();
+        call->callee = std::move(primary);
 
-    if (peek().type == TokenType::FloatLiteral)
-        return parseFloatLiteral();
+        consume(TokenType::OpenParenthesis);
 
-    if (peek().type == TokenType::StringLiteral)
-        return parseStringLiteral();
+        while (peek().value != ")") {
+            skipSeparators();
 
-    if (peek().type == TokenType::Identifier)
-        return parseIdentifierExpression();
+            if (peek().value == ")")
+                break;
 
-    if (peek().type == TokenType::OpenParenthesis) {
-        consume();
-
-        auto expression = parseExpression();
+            call->arguments.push_back(parseExpression());
+        }
 
         consume(TokenType::CloseParenthesis);
 
-        return expression;
+        primary = std::move(call);
     }
 
-    throw ParseError{peek(), "Expected expression, got " + describeToken(peek())};
+    return primary;
 }
 
 std::unique_ptr<IntegerLiteralNode> Parser::parseIntegerLiteral() {
@@ -306,12 +298,32 @@ std::unique_ptr<ObjectExpressionNode> Parser::parseObjectExpression() {
 
         consume(":");
 
-        objectExpression->properties[parameterName.value] = parseExpression();
+        if (isFunctionLiteralStart()) {
+            objectExpression->properties[parameterName.value] = parseFunctionLiteral();
+        } else {
+            objectExpression->properties[parameterName.value] = parseExpression();
+        }
     }
 
     consume("}");
 
     return objectExpression;
+}
+
+std::unique_ptr<FunctionLiteralNode> Parser::parseFunctionLiteral() {
+    auto function = std::make_unique<FunctionLiteralNode>();
+
+    function->token = peek();
+    function->functionName = consume(TokenType::Identifier).value;
+
+    consume(TokenType::OpenParenthesis);
+    function->parameter = consume(TokenType::Identifier).value;
+    consume(TokenType::CloseParenthesis);
+
+    consume("=");
+    function->body = parseExpression();
+
+    return function;
 }
 
 std::unique_ptr<TupleExpressionNode> Parser::parseTupleExpression() {
@@ -330,6 +342,24 @@ std::unique_ptr<TupleExpressionNode> Parser::parseTupleExpression() {
     consume("}");
 
     return tuple;
+}
+
+bool Parser::isFunctionLiteralStart() {
+    if (peek().type != TokenType::Identifier || peek(1).value != "(")
+        return false;
+
+    int depth = 0;
+    int i = pos + 1;
+
+    for (; i < static_cast<int>(tokens.size()); i++) {
+        if (tokens[i].value == "(") depth++;
+        else if (tokens[i].value == ")") {
+            depth--;
+            if (depth == 0) break;
+        }
+    }
+
+    return i + 1 < static_cast<int>(tokens.size()) && tokens[i + 1].value == "=";
 }
 
 bool Parser::isObjectExpressionStart() {
@@ -398,15 +428,11 @@ std::unique_ptr<InterpolationDeclarationNode> Parser::parseInterpolationDeclarat
     consume("function");
     consume(":");
 
-    interpolation->functionName = consume(TokenType::Identifier).value;
+    auto literal = parseFunctionLiteral();
 
-    consume(TokenType::OpenParenthesis);
-    interpolation->parameter = consume(TokenType::Identifier).value;
-    consume(TokenType::CloseParenthesis);
-
-    consume("=");
-
-    interpolation->function = parseExpression();
+    interpolation->functionName = literal->functionName;
+    interpolation->parameter = literal->parameter;
+    interpolation->function = std::move(literal->body);
 
     skipSeparators();
 
