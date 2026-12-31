@@ -15,16 +15,20 @@ struct OperatorInfo {
 
 class Parser {
 public:
-    Parser(std::vector<Token> tokens);
-    
+    Parser(std::vector<Token> tokens, std::string sourceFile = "");
+
     std::unique_ptr<ProgramNode> parse();
-    
+
 private:
     int pos = 0;
-    
+
     std::unordered_map<std::string, OperatorInfo> expressionOperators;
-    
+
     std::vector<Token> tokens;
+    std::string basePath;
+    std::vector<std::string> activeFiles;
+
+    void resolvePreloads(ProgramNode* program);
     
     std::unique_ptr<ProgramNode> parseProgram();
     std::unique_ptr<ASTNode> parseTopLevelStatement();
@@ -61,8 +65,6 @@ private:
     void parseInterpolationMapEntries(const std::string& prefix,
                                       std::unordered_map<std::string, std::string>& result);
     std::unordered_map<std::string, std::string> parseInterpolationMap();
-    void parseUsingClause(std::string& interpolation,
-                          std::unordered_map<std::string, std::string>& interpolationMap);
 
     bool isObjectExpressionStart();
     bool isFunctionLiteralStart();

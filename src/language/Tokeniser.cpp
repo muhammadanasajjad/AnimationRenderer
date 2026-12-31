@@ -61,15 +61,14 @@ void debugToken(const Token& token) {
         << "Token { "
         << "type: " << typeNames[token.type]
         << ", value: \"" << token.value << "\""
-        // << ", line: " << token.lineNumber
-        // << ", column: " << token.columnNumber
-        // << ", pos: " << token.pos
+        << ", line: " << token.lineNumber
+        << ", column: " << token.columnNumber
+        << ", pos: " << token.pos
         << " }"
         << std::endl;
 }
 
 void Tokeniser::tokenise(bool printDebug) {
-    // meaning tokens is already filled
     if (tokens.size() != 0) return;
     
     int pos = 0;
@@ -124,7 +123,6 @@ void Tokeniser::tokenise(bool printDebug) {
             break;
         }
         if (!matched) {
-            // TODO: add actual error handling
             std::cerr << "token didn't match" << std::endl;
             break;
         }

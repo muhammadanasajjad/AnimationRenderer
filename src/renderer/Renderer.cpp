@@ -52,8 +52,8 @@ Renderer::Renderer() :
     glBindVertexArray(0);
 }
 
-void Renderer::ensureBufferSize(unsigned int& buffer, std::size_t& capacity, std::size_t bytes) {
-    std::size_t allocation = std::max<std::size_t>(bytes, 4);
+void Renderer::ensureBufferSize(unsigned int& buffer, int& capacity, int bytes) {
+    int allocation = std::max(bytes, 4);
 
     if (allocation <= capacity) {
         return;
@@ -65,16 +65,13 @@ void Renderer::ensureBufferSize(unsigned int& buffer, std::size_t& capacity, std
 }
 
 void Renderer::render(std::vector<Triangle>& triangles, std::vector<Material>& materials) {
-    const int triangleCount = static_cast<int>(triangles.size());
+    const int triangleCount = triangles.size();
     const int tileCount = TileRows * TileColumns;
-    const std::size_t triangleBytes = triangles.size() * sizeof(Triangle);
-    const std::size_t materialBytes = materials.size() * sizeof(Material);
-    const std::size_t tileIntBytes = static_cast<std::size_t>(tileCount) * sizeof(int);
-    const std::size_t tileOffsetBytes = (static_cast<std::size_t>(tileCount) + 1) * sizeof(int);
-    const std::size_t tileTriangleBytes = std::max<std::size_t>(
-        4,
-        static_cast<std::size_t>(triangleCount) * static_cast<std::size_t>(tileCount) * sizeof(int)
-    );
+    const int triangleBytes = triangles.size() * sizeof(Triangle);
+    const int materialBytes = materials.size() * sizeof(Material);
+    const int tileIntBytes = tileCount * 4;
+    const int tileOffsetBytes = (tileCount + 1) * 4;
+    const int tileTriangleBytes = std::max(4, triangleCount * tileCount * 4);
 
     ensureBufferSize(triangleSSBO, triangleCapacity, triangleBytes);
     ensureBufferSize(materialSSBO, materialCapacity, materialBytes);
@@ -93,11 +90,11 @@ void Renderer::render(std::vector<Triangle>& triangles, std::vector<Material>& m
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, materialBytes, materials.data());
     }
 
-    std::vector<int> zeros(static_cast<std::size_t>(tileCount), 0);
+    std::vector<int> zeros(tileCount, 0);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, tileCountSSBO);
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, zeros.size() * sizeof(int), zeros.data());
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, zeros.size() * 4, zeros.data());
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, tileCounterSSBO);
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, zeros.size() * sizeof(int), zeros.data());
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, zeros.size() * 4, zeros.data());
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, triangleSSBO);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, materialSSBO);
@@ -133,7 +130,7 @@ void Renderer::render(std::vector<Triangle>& triangles, std::vector<Material>& m
         fillShader.setInt("projectedTriangleCount", triangleCount);
         fillShader.setInt("tileRows", TileRows);
         fillShader.setInt("tileColumns", TileColumns);
-        fillShader.setInt("tileTriangleCapacity", static_cast<int>(tileTriangleCapacity / sizeof(int)));
+        fillShader.setInt("tileTriangleCapacity", tileTriangleCapacity / 4);
         glDispatchCompute((triangleCount + 63) / 64, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     }
@@ -141,7 +138,7 @@ void Renderer::render(std::vector<Triangle>& triangles, std::vector<Material>& m
     screenShader.use();
     screenShader.setInt("tileRows", TileRows);
     screenShader.setInt("tileColumns", TileColumns);
-    screenShader.setInt("tileTriangleCapacity", static_cast<int>(tileTriangleCapacity / sizeof(int)));
+    screenShader.setInt("tileTriangleCapacity", tileTriangleCapacity / 4);
 
     glBindVertexArray(VAO);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);

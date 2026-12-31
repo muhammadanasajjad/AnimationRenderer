@@ -24,7 +24,6 @@ static std::string typeName(ASTNodeType type) {
     switch (type) {
     case ASTNodeType::Program: return "Program";
     case ASTNodeType::PreloadDeclaration: return "PreloadDeclaration";
-    case ASTNodeType::ResourceDeclaration: return "ResourceDeclaration";
     case ASTNodeType::SettingsDeclaration: return "SettingsDeclaration";
     case ASTNodeType::SceneDeclaration: return "SceneDeclaration";
     case ASTNodeType::ObjectDeclaration: return "ObjectDeclaration";
@@ -75,7 +74,7 @@ static std::string formatInterpolationMap(
     std::sort(entries.begin(), entries.end());
 
     std::string result = "{";
-    for (std::size_t i = 0; i < entries.size(); ++i) {
+    for (int i = 0; i < entries.size(); i++) {
         if (i > 0)
             result += ", ";
         result += entries[i];
@@ -108,11 +107,6 @@ static std::vector<ASTPrinterChild> childrenOf(const ASTNode* node) {
         break;
     }
     case ASTNodeType::PreloadDeclaration: {
-        const auto* preload = dynamic_cast<const PreloadDeclarationNode*>(node);
-
-        for (const auto& resource : preload->resources)
-            addChild(children, "", resource.get());
-
         break;
     }
     case ASTNodeType::SettingsDeclaration: {
@@ -237,7 +231,7 @@ static std::vector<ASTPrinterChild> childrenOf(const ASTNode* node) {
     case ASTNodeType::TupleExpression: {
         const auto* expression = dynamic_cast<const TupleExpressionNode*>(node);
 
-        for (size_t i = 0; i < expression->elements.size(); i++)
+        for (int i = 0; i < expression->elements.size(); i++)
             addChild(children, "[" + std::to_string(i) + "]", expression->elements[i].get());
 
         break;
@@ -247,7 +241,7 @@ static std::vector<ASTPrinterChild> childrenOf(const ASTNode* node) {
 
         addChild(children, "callee", expression->callee.get());
 
-        for (size_t i = 0; i < expression->arguments.size(); i++)
+        for (int i = 0; i < expression->arguments.size(); i++)
             addChild(children, "arg[" + std::to_string(i) + "]", expression->arguments[i].get());
 
         break;
@@ -270,13 +264,11 @@ static std::string nodeLabel(const ASTNode* node, bool useColor) {
     std::string label = paint(typeName(node->getType()), Cyan, useColor);
 
     switch (node->getType()) {
-    case ASTNodeType::ResourceDeclaration: {
-        const auto* resource = dynamic_cast<const ResourceDeclarationNode*>(node);
+    case ASTNodeType::PreloadDeclaration: {
+        const auto* preload = dynamic_cast<const PreloadDeclarationNode*>(node);
 
-        label += " " + paint(resource->path, Yellow, useColor);
-
-        if (!resource->alias.empty())
-            label += " as " + paint(resource->alias, Yellow, useColor);
+        for (const auto& file : preload->files)
+            label += " " + paint(file.path, Yellow, useColor);
 
         break;
     }
@@ -463,7 +455,7 @@ static void printNode(
     if (!isRoot)
         childPrefix += isLast ? "    " : "│   ";
 
-    for (size_t i = 0; i < children.size(); i++) {
+    for (int i = 0; i < children.size(); i++) {
         printNode(
             children[i].node,
             out,

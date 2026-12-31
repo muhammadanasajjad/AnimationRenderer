@@ -12,7 +12,6 @@ enum class ASTNodeType {
     Program,
 
     PreloadDeclaration,
-    ResourceDeclaration,
     SettingsDeclaration,
     SceneDeclaration,
     ObjectDeclaration,
@@ -172,19 +171,14 @@ public:
     }
 };
 
-class ResourceDeclarationNode : public ASTNode {
-public:
+struct PreloadFile {
+    Token token;
     std::string path;
-    std::string alias;
-
-    ASTNodeType getType() const override {
-        return ASTNodeType::ResourceDeclaration;
-    }
 };
 
 class PreloadDeclarationNode : public DeclarationNode {
 public:
-    std::vector<std::unique_ptr<ResourceDeclarationNode>> resources;
+    std::vector<PreloadFile> files;
 
     ASTNodeType getType() const override {
         return ASTNodeType::PreloadDeclaration;
@@ -193,6 +187,7 @@ public:
 
 class SettingsDeclarationNode : public DeclarationNode {
 public:
+    Token token;
     std::unique_ptr<ObjectExpressionNode> value;
 
     ASTNodeType getType() const override {

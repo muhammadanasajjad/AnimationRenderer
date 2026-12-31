@@ -565,6 +565,12 @@
 			null
 		],
 		[
+			"/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ExportSettings.h",
+			"Mu",
+			"DGKFLW4REM/moc_ExportSettings.cpp",
+			null
+		],
+		[
 			"/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Parser.h",
 			"Mu",
 			"DGKFLW4REM/moc_Parser.cpp",
@@ -718,6 +724,11 @@
 		],
 		[
 			"/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Executor.cpp",
+			"Mu",
+			null
+		],
+		[
+			"/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ExportSettings.cpp",
 			"Mu",
 			null
 		],

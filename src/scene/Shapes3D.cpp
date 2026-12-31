@@ -294,7 +294,7 @@ void Axes3D::rebuildMesh() {
 
         if (!showTicks || step <= 1e-6f) continue;
 
-        int count = static_cast<int>(std::floor(range / step));
+        int count = std::floor(range / step);
         glm::vec3 tickDirection = directions[(axis + 1) % 3];
 
         for (int i = -count; i <= count; i++) {
@@ -359,8 +359,8 @@ void Plane3D::rebuildMesh() {
     if (step <= 1e-6f) return;
 
     float lineWidth = step * 0.02f;
-    int columns = static_cast<int>(std::floor(halfWidth / step));
-    int rows = static_cast<int>(std::floor(halfHeight / step));
+    int columns = std::floor(halfWidth / step);
+    int rows = std::floor(halfHeight / step);
 
     for (int i = -columns; i <= columns; i++) {
         float x = i * step;

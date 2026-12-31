@@ -19,7 +19,6 @@ bool isBuiltInFunction(std::string name) {
         "floor", "ceil", "round", "sign", "radians", "degrees", "clamp", "mod"
     };
     
-    
     for (std::string function : functions) {
         if (function == name) {
             return true;
@@ -67,7 +66,7 @@ static bool parseHexColour(const std::string& text, glm::vec4& colour) {
     if (digits.size() != 6 && digits.size() != 8) return false;
 
     unsigned int values[4] = {0, 0, 0, 255};
-    for (size_t i = 0; i < digits.size(); i++) {
+    for (int i = 0; i < digits.size(); i++) {
         int digit = hexDigit(digits[i]);
         if (digit < 0) return false;
         values[i / 2] = values[i / 2] * 16 + static_cast<unsigned int>(digit);
@@ -227,16 +226,16 @@ EvalValue EvalValue::evaluateCall(FunctionCallExpressionNode* node, EvalValue::E
     }
 
     if (context.interpolations) {
-        auto it = context.interpolations->find(name);
+        auto interpolationEntry = context.interpolations->find(name);
 
-        if (it != context.interpolations->end()) {
+        if (interpolationEntry != context.interpolations->end()) {
             float t = 0.0f;
 
             if (!node->arguments.empty()) {
                 t = static_cast<float>(evaluateExpression(node->arguments[0].get(), context).asNumber());
             }
 
-            return EvalValue::fromNumber(it->second(t));
+            return EvalValue::fromNumber(interpolationEntry->second(t));
         }
     }
 
@@ -294,10 +293,10 @@ EvalValue EvalValue::evaluateExpression(ExpressionNode* node, EvalValue::EvalCon
         std::string name = static_cast<IdentifierNode*>(node)->name;
 
         if (context.variables) {
-            auto it = context.variables->find(name);
+            auto variableEntry = context.variables->find(name);
 
-            if (it != context.variables->end()) {
-                return EvalValue::fromNumber(it->second);
+            if (variableEntry != context.variables->end()) {
+                return EvalValue::fromNumber(variableEntry->second);
             }
         }
 
@@ -365,8 +364,8 @@ EvalValue EvalValue::evaluateExpression(ExpressionNode* node, EvalValue::EvalCon
 
         glm::vec3 vector = glm::vec3(0.0f);
 
-        for (size_t i = 0; i < tuple->elements.size() && i < 3; i++) {
-            vector[static_cast<int>(i)] = static_cast<float>(evaluateExpression(tuple->elements[i].get(), context).asNumber());
+        for (int i = 0; i < tuple->elements.size() && i < 3; i++) {
+            vector[i] = static_cast<float>(evaluateExpression(tuple->elements[i].get(), context).asNumber());
         }
 
         if (tuple->elements.size() == 4) {
@@ -619,7 +618,7 @@ void EvalValue::setShapeNumber(Object* object, std::string key, float value) {
     if (graph) {
         if (key == "xMin" || key == "from") { graph->from = value; graph->rebuildPath(); return; }
         if (key == "xMax" || key == "to") { graph->to = value; graph->rebuildPath(); return; }
-        if (key == "samples") { graph->samples = glm::max(2, static_cast<int>(value)); graph->rebuildPath(); return; }
+        if (key == "samples") { double samples = value < 2.0 ? 2.0 : value; graph->samples = samples; graph->rebuildPath(); return; }
     }
 
     Grid* grid = dynamic_cast<Grid*>(object);
@@ -850,338 +849,15 @@ void EvalValue::setShapeColour(Object* object, std::string key, glm::vec4 value)
     }
 }
 
-Executor::SavedObjectState Executor::captureObjectState(Object* object) {
-    SavedObjectState state;
-
-    if (!object) {
-        return state;
-    }
-
-    state.transform = object->transform;
-    state.colourMask = object->colourMask;
-
-    Shapes* shape = dynamic_cast<Shapes*>(object);
-
-    if (shape) {
-        state.strokeWidth = shape->stroke.width;
-        state.fillEnabled = shape->fill.enabled;
-        state.strokeEnabled = shape->stroke.enabled;
-    }
-
-    Polyline* polyline = dynamic_cast<Polyline*>(object);
-
-    if (polyline) {
-        state.dashed = polyline->dashed;
-        state.dashLength = polyline->dashLength;
-        state.gapLength = polyline->gapLength;
-    }
-
-    Graph* graph = dynamic_cast<Graph*>(object);
-
-    if (graph) {
-        state.fromValue = graph->from;
-        state.toValue = graph->to;
-        state.samples = graph->samples;
-    }
-
-    Line* line = dynamic_cast<Line*>(object);
-
-    if (line) {
-        state.fromVector = line->from;
-        state.toVector = line->to;
-    }
-
-    Grid* grid = dynamic_cast<Grid*>(object);
-
-    if (grid) {
-        state.extent = grid->extent;
-        state.step = grid->step;
-    }
-
-    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
-
-    if (axes2D) {
-        state.range = axes2D->range;
-        state.step = axes2D->step;
-        state.tickLength = axes2D->tickLength;
-        state.headLength = axes2D->headLength;
-        state.headWidth = axes2D->headWidth;
-        state.lineWidth = axes2D->lineWidth;
-        state.showTicks = axes2D->showTicks;
-        state.xColour = axes2D->xColour;
-        state.yColour = axes2D->yColour;
-    }
-
-    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
-
-    if (arrow2D) {
-        state.fromVector = arrow2D->from;
-        state.toVector = arrow2D->to;
-        state.shaftWidth = arrow2D->shaftWidth;
-        state.headLength = arrow2D->headLength;
-        state.headWidth = arrow2D->headWidth;
-        state.headColour = arrow2D->headColour;
-        state.hasCustomHeadColour = arrow2D->hasCustomHeadColour;
-    }
-
-    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
-
-    if (arrow3D) {
-        state.fromVector = arrow3D->from;
-        state.toVector = arrow3D->to;
-        state.shaftRadius = arrow3D->shaftRadius;
-        state.headRadius = arrow3D->headRadius;
-        state.headLength = arrow3D->headLength;
-        state.headColour = arrow3D->headColour;
-        state.hasCustomHeadColour = arrow3D->hasCustomHeadColour;
-    }
-
-    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
-
-    if (axes3D) {
-        state.range = axes3D->range;
-        state.step = axes3D->step;
-        state.tickLength = axes3D->tickLength;
-        state.headLength = axes3D->headLength;
-        state.headRadius = axes3D->headRadius;
-        state.shaftRadius = axes3D->shaftRadius;
-        state.showTicks = axes3D->showTicks;
-        state.xColour = axes3D->xColour;
-        state.yColour = axes3D->yColour;
-        state.zColour = axes3D->zColour;
-    }
-
-    Plane3D* plane3D = dynamic_cast<Plane3D*>(object);
-
-    if (plane3D) {
-        state.width = plane3D->width;
-        state.height = plane3D->height;
-        state.step = plane3D->step;
-        state.plane = plane3D->plane;
-    }
-
-    Square* square = dynamic_cast<Square*>(object);
-
-    if (square) {
-        state.sideLength = square->sideLength;
-    }
-
-    Rectangle* rectangle = dynamic_cast<Rectangle*>(object);
-
-    if (rectangle) {
-        state.width = rectangle->width;
-        state.height = rectangle->height;
-    }
-
-    Ellipse* ellipse = dynamic_cast<Ellipse*>(object);
-
-    if (ellipse) {
-        state.radiusX = ellipse->radiusX;
-        state.radiusY = ellipse->radiusY;
-    }
-
-    Cube* cube = dynamic_cast<Cube*>(object);
-
-    if (cube) {
-        state.sideLength = cube->sideLength;
-    }
-
-    Cuboid* cuboid = dynamic_cast<Cuboid*>(object);
-
-    if (cuboid) {
-        state.width = cuboid->width;
-        state.height = cuboid->height;
-        state.depth = cuboid->depth;
-    }
-
-    Cylinder* cylinder = dynamic_cast<Cylinder*>(object);
-
-    if (cylinder) {
-        state.radiusX = cylinder->radius;
-        state.height = cylinder->height;
-    }
-
-    Sphere* sphere = dynamic_cast<Sphere*>(object);
-
-    if (sphere) {
-        state.radiusX = sphere->radius;
-    }
-
-    return state;
-}
-
-void Executor::restoreObjectState(Object* object, SavedObjectState& state) {
-    if (!object) {
-        return;
-    }
-
-    object->transform = state.transform;
-    object->colourMask = state.colourMask;
-
-    Shapes* shape = dynamic_cast<Shapes*>(object);
-
-    if (shape) {
-        shape->stroke.width = state.strokeWidth;
-        shape->fill.enabled = state.fillEnabled;
-        shape->stroke.enabled = state.strokeEnabled;
-    }
-
-    Polyline* polyline = dynamic_cast<Polyline*>(object);
-
-    if (polyline) {
-        polyline->dashed = state.dashed;
-        polyline->dashLength = state.dashLength;
-        polyline->gapLength = state.gapLength;
-    }
-
-    Graph* graph = dynamic_cast<Graph*>(object);
-
-    if (graph) {
-        graph->from = state.fromValue;
-        graph->to = state.toValue;
-        graph->samples = state.samples;
-        graph->rebuildPath();
-    }
-
-    Line* line = dynamic_cast<Line*>(object);
-
-    if (line) {
-        line->from = state.fromVector;
-        line->to = state.toVector;
-        line->rebuildPath();
-    }
-
-    Grid* grid = dynamic_cast<Grid*>(object);
-
-    if (grid) {
-        grid->extent = state.extent;
-        grid->step = state.step;
-        grid->rebuildPath();
-    }
-
-    Axes2D* axes2D = dynamic_cast<Axes2D*>(object);
-
-    if (axes2D) {
-        axes2D->range = state.range;
-        axes2D->step = state.step;
-        axes2D->tickLength = state.tickLength;
-        axes2D->headLength = state.headLength;
-        axes2D->headWidth = state.headWidth;
-        axes2D->lineWidth = state.lineWidth;
-        axes2D->showTicks = state.showTicks;
-        axes2D->xColour = state.xColour;
-        axes2D->yColour = state.yColour;
-    }
-
-    Arrow2D* arrow2D = dynamic_cast<Arrow2D*>(object);
-
-    if (arrow2D) {
-        arrow2D->from = state.fromVector;
-        arrow2D->to = state.toVector;
-        arrow2D->shaftWidth = state.shaftWidth;
-        arrow2D->headLength = state.headLength;
-        arrow2D->headWidth = state.headWidth;
-        arrow2D->headColour = state.headColour;
-        arrow2D->hasCustomHeadColour = state.hasCustomHeadColour;
-        arrow2D->rebuildOutline();
-    }
-
-    Arrow3D* arrow3D = dynamic_cast<Arrow3D*>(object);
-
-    if (arrow3D) {
-        arrow3D->from = state.fromVector;
-        arrow3D->to = state.toVector;
-        arrow3D->shaftRadius = state.shaftRadius;
-        arrow3D->headRadius = state.headRadius;
-        arrow3D->headLength = state.headLength;
-        arrow3D->headColour = state.headColour;
-        arrow3D->hasCustomHeadColour = state.hasCustomHeadColour;
-        arrow3D->rebuildMesh();
-    }
-
-    Axes3D* axes3D = dynamic_cast<Axes3D*>(object);
-
-    if (axes3D) {
-        axes3D->range = state.range;
-        axes3D->step = state.step;
-        axes3D->tickLength = state.tickLength;
-        axes3D->headLength = state.headLength;
-        axes3D->headRadius = state.headRadius;
-        axes3D->shaftRadius = state.shaftRadius;
-        axes3D->showTicks = state.showTicks;
-        axes3D->xColour = state.xColour;
-        axes3D->yColour = state.yColour;
-        axes3D->zColour = state.zColour;
-        axes3D->rebuildMesh();
-    }
-
-    Plane3D* plane3D = dynamic_cast<Plane3D*>(object);
-
-    if (plane3D) {
-        plane3D->width = state.width;
-        plane3D->height = state.height;
-        plane3D->step = state.step;
-        plane3D->plane = state.plane;
-        plane3D->rebuildMesh();
-    }
-
-    Square* square = dynamic_cast<Square*>(object);
-
-    if (square) {
-        square->sideLength = state.sideLength;
-        square->rebuildOutline();
-    }
-
-    Rectangle* rectangle = dynamic_cast<Rectangle*>(object);
-
-    if (rectangle) {
-        rectangle->width = state.width;
-        rectangle->height = state.height;
-        rectangle->rebuildOutline();
-    }
-
-    Ellipse* ellipse = dynamic_cast<Ellipse*>(object);
-
-    if (ellipse) {
-        ellipse->radiusX = state.radiusX;
-        ellipse->radiusY = state.radiusY;
-        ellipse->rebuildOutline();
-    }
-
-    Cube* cube = dynamic_cast<Cube*>(object);
-
-    if (cube) {
-        cube->sideLength = state.sideLength;
-        cube->rebuildMesh();
-    }
-
-    Cuboid* cuboid = dynamic_cast<Cuboid*>(object);
-
-    if (cuboid) {
-        cuboid->width = state.width;
-        cuboid->height = state.height;
-        cuboid->depth = state.depth;
-        cuboid->rebuildMesh();
-    }
-
-    Cylinder* cylinder = dynamic_cast<Cylinder*>(object);
-
-    if (cylinder) {
-        cylinder->radius = state.radiusX;
-        cylinder->height = state.height;
-        cylinder->rebuildMesh();
-    }
-
-    Sphere* sphere = dynamic_cast<Sphere*>(object);
-
-    if (sphere) {
-        sphere->radius = state.radiusX;
-        sphere->rebuildMesh();
-    }
-}
-
 Executor::Executor(Objects& objects)
-    : objects(objects), timeline(std::make_unique<Timeline>(objects)) {
+    : objects(objects), timeline(std::make_unique<Timeline>(objects)) {}
+
+void Executor::resetObjects() {
+    for (int i = 0; i < baselineObjects.size() && i < objects.size(); i++) {
+        if (objects[i] && baselineObjects[i]) {
+            objects[i].swap(baselineObjects[i]);
+        }
+    }
 }
 
 void Executor::validateExpression(ExpressionNode* node, std::string parameterName,
@@ -1418,19 +1094,14 @@ void Executor::execute(ProgramNode* program) {
     scenePlaylist.clear();
     nextSceneIndex = 0;
     baseObjectCount = objects.size();
-    baseStates.clear();
-
-    for (std::unique_ptr<Object>& object : objects) {
-        baseStates.push_back(captureObjectState(object.get()));
-    }
 
     for (std::unique_ptr<ASTNode>& child : program->children) {
         if (child->getType() == ASTNodeType::PlayAction) {
             PlayActionNode* play = static_cast<PlayActionNode*>(child.get());
-            auto it = scenes.find(play->scene);
+            auto sceneEntry = scenes.find(play->scene);
 
-            if (it != scenes.end()) {
-                scenePlaylist.push_back(it->second);
+            if (sceneEntry != scenes.end()) {
+                scenePlaylist.push_back(sceneEntry->second);
             }
         }
     }
@@ -1446,25 +1117,12 @@ void Executor::startNextScene() {
     }
 
     SceneDeclarationNode* scene = scenePlaylist[nextSceneIndex++];
-
-    if (objects.size() > baseObjectCount) {
-        objects.resize(baseObjectCount);
-    }
-
     execute(scene);
 }
 
 void Executor::restartPlaylist() {
     if (scenePlaylist.empty()) {
         return;
-    }
-
-    if (objects.size() > baseObjectCount) {
-        objects.resize(baseObjectCount);
-    }
-
-    for (std::size_t i = 0; i < baseStates.size() && i < objects.size(); i++) {
-        restoreObjectState(objects[i].get(), baseStates[i]);
     }
 
     nextSceneIndex = 0;
@@ -1476,17 +1134,16 @@ void Executor::execute(SceneDeclarationNode* scene) {
         return;
     }
 
+    if (objects.size() > baseObjectCount) {
+        objects.resize(baseObjectCount);
+    }
+    baselineObjects.clear();
+
     currentTime = 0.0f;
     pendingEndTime = 0.0f;
     objectIndices.clear();
     interpolations.clear();
     timeline->clear();
-
-    savedStates.clear();
-
-    for (std::unique_ptr<Object>& object : objects) {
-        savedStates.push_back(captureObjectState(object.get()));
-    }
 
     for (std::unique_ptr<ASTNode>& child : scene->children) {
         if (child->getType() == ASTNodeType::ObjectDeclaration) {
@@ -1510,10 +1167,7 @@ void Executor::execute(SceneDeclarationNode* scene) {
         }
     }
 
-    for (size_t i = 0; i < objects.size() && i < savedStates.size(); i++) {
-        restoreObjectState(objects[i].get(), savedStates[i]);
-    }
-
+    resetObjects();
     timeline->reset();
 
     activeSceneDuration = std::max(currentTime, pendingEndTime);
@@ -1531,10 +1185,10 @@ void Executor::executeObjectDeclaration(ObjectDeclarationNode* node) {
         return;
     }
 
-    int index = static_cast<int>(objects.size());
+    int index = objects.size();
     objectIndices[node->name] = index;
     objects.push_back(std::move(object));
-    savedStates.push_back(captureObjectState(objects.back().get()));
+    baselineObjects.push_back(createObject(node->objectType, node->properties.get()));
 }
 
 struct CustomInterpolation {
@@ -1566,10 +1220,6 @@ float Executor::evaluateInlineFunction(ExpressionNode* node, const std::string& 
     Variables variables;
     variables[parameter] = t;
     return evaluateNumber(node, &variables);
-}
-
-static float zeroFunction(float) {
-    return 0.0f;
 }
 
 void Executor::executeInterpolationDeclaration(InterpolationDeclarationNode* node) {
@@ -2056,19 +1706,19 @@ std::array<Executor::InterpolationFunction, 3> Executor::getAxisInterpolations(
     static const char* axisNames[3] = {"x", "y", "z"};
     std::array<InterpolationFunction, 3> result;
 
-    for (std::size_t axis = 0; axis < 3; ++axis) {
+    for (int axis = 0; axis < 3; axis++) {
         std::string key = prefix.empty() ? axisNames[axis] : prefix + "." + axisNames[axis];
-        auto it = interpolationMap.find(key);
+        auto axisInterpolationEntry = interpolationMap.find(key);
 
-        if (it == interpolationMap.end() && !prefix.empty())
-            it = interpolationMap.find(axisNames[axis]);
+        if (axisInterpolationEntry == interpolationMap.end() && !prefix.empty())
+            axisInterpolationEntry = interpolationMap.find(axisNames[axis]);
 
-        if (it == interpolationMap.end()) {
+        if (axisInterpolationEntry == interpolationMap.end()) {
             result[axis] = fallback;
             continue;
         }
 
-        InterpolationFunction interpolation = getInterpolation(it->second);
+        InterpolationFunction interpolation = getInterpolation(axisInterpolationEntry->second);
         result[axis] = interpolation ? interpolation : fallback;
     }
 
@@ -2079,12 +1729,12 @@ Executor::InterpolationFunction Executor::getMappedInterpolation(
     const std::unordered_map<std::string, std::string>& interpolationMap,
     const std::string& key,
     InterpolationFunction fallback) {
-    auto it = interpolationMap.find(key);
+    auto propertyInterpolationEntry = interpolationMap.find(key);
 
-    if (it == interpolationMap.end())
+    if (propertyInterpolationEntry == interpolationMap.end())
         return fallback;
 
-    InterpolationFunction interpolation = getInterpolation(it->second);
+    InterpolationFunction interpolation = getInterpolation(propertyInterpolationEntry->second);
     return interpolation ? interpolation : fallback;
 }
 
@@ -2106,10 +1756,10 @@ static float interpolateEaseInOut(float t) {
 }
 
 Executor::InterpolationFunction Executor::getInterpolation(std::string name) {
-    auto it = interpolations.find(name);
+    auto interpolationEntry = interpolations.find(name);
 
-    if (it != interpolations.end()) {
-        return it->second;
+    if (interpolationEntry != interpolations.end()) {
+        return interpolationEntry->second;
     }
 
     if (name == "linear") {
@@ -2129,6 +1779,11 @@ Executor::InterpolationFunction Executor::getInterpolation(std::string name) {
     }
 
     return nullptr;
+}
+
+// default graph function
+static float zeroFunction(float) {
+    return 0.0f;
 }
 
 std::unique_ptr<Object> Executor::createObject(std::string objectType, ObjectExpressionNode* properties) {
@@ -2255,20 +1910,20 @@ std::unique_ptr<Object> Executor::createObject(std::string objectType, ObjectExp
             getPropertyString(properties, "plane", "xy"),
             getPropertyNumber(properties, "step", 0.0f));
     } else if (objectType == "GRAPH") {
-        auto it = properties->properties.find("function");
+        auto functionProperty = properties->properties.find("function");
         std::function<float(float)> function = zeroFunction;
 
-        if (it != properties->properties.end() &&
-            it->second && it->second->getType() == ASTNodeType::FunctionLiteralExpression) {
-            FunctionLiteralNode* literal = static_cast<FunctionLiteralNode*>(it->second.get());
+        if (functionProperty != properties->properties.end() &&
+            functionProperty->second && functionProperty->second->getType() == ASTNodeType::FunctionLiteralExpression) {
+            FunctionLiteralNode* literal = static_cast<FunctionLiteralNode*>(functionProperty->second.get());
             function = InlineFunction{this, literal->body.get(), literal->parameter};
         }
-
+        
         auto graph = std::make_unique<Graph>(
             function,
             getPropertyNumber(properties, "from", -5.0f),
             getPropertyNumber(properties, "to", 5.0f),
-            static_cast<int>(getPropertyNumber(properties, "samples", 128.0f)),
+            getPropertyNumber(properties, "samples", 128.0f),
             getPropertyNumber(properties, "strokeWidth", 0.05f));
         object = std::move(graph);
     } else {
@@ -2322,13 +1977,13 @@ void Executor::applyObjectProperties(Object* object, ObjectExpressionNode* prope
 }
 
 int Executor::getObjectIndex(std::string name) {
-    auto iterator = objectIndices.find(name);
+    auto objectIndexEntry = objectIndices.find(name);
 
-    if (iterator == objectIndices.end()) {
+    if (objectIndexEntry == objectIndices.end()) {
         return -1;
     }
 
-    return iterator->second;
+    return objectIndexEntry->second;
 }
 
 void Executor::update(float deltaTime) {
@@ -2349,6 +2004,7 @@ void Executor::update(float deltaTime) {
 void Executor::seek(float time) {
     if (scenePlaylist.empty()) {
         playbackTime = time;
+        resetObjects();
         timeline->seek(time);
         return;
     }
@@ -2374,10 +2030,6 @@ void Executor::reset() {
 
     currentTime = 0.0f;
     pendingEndTime = 0.0f;
-
-    for (size_t i = 0; i < objects.size() && i < savedStates.size(); i++) {
-        restoreObjectState(objects[i].get(), savedStates[i]);
-    }
-
+    resetObjects();
     timeline->reset();
 }

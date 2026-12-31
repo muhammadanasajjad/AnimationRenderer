@@ -18,6 +18,7 @@ private:
     void openFiles();
     void saveFile();
     void run();
+    void exportVideo();
     void togglePlay();
     void tick();
     void showError(const QString& message);

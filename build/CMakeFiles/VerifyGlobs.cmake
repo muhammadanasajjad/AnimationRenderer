@@ -7,6 +7,7 @@ set(OLD_GLOB
   "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/animation/Timeline.cpp"
   "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ASTPrinter.cpp"
   "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Executor.cpp"
+  "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ExportSettings.cpp"
   "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Parser.cpp"
   "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Tokeniser.cpp"
   "/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/main.cpp"

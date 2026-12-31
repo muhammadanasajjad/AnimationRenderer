@@ -13,6 +13,8 @@ AnimationRasteriser_autogen/timestamp: \
 	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ASTPrinter.h \
 	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Executor.cpp \
 	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Executor.h \
+	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ExportSettings.cpp \
+	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ExportSettings.h \
 	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Parser.cpp \
 	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Parser.h \
 	/home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Token.h \

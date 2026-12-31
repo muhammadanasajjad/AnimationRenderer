@@ -3,6 +3,8 @@
 #include "PreviewWidget.h"
 
 #include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <algorithm>
 #include <stdexcept>
 
 #include "../language/Parser.h"
@@ -47,10 +49,11 @@ void PreviewWidget::clearProgram() {
     executor.reset();
     objects.clear();
     program.reset();
+    settings = ExportSettings{};
     update();
 }
 
-std::vector<float> PreviewWidget::load(const std::string& source) {
+std::vector<float> PreviewWidget::load(const std::string& source, const std::string& sourceFile) {
     clearProgram();
 
     // The tokeniser only accepts spaces and newlines.
@@ -62,11 +65,12 @@ std::vector<float> PreviewWidget::load(const std::string& source) {
     tokeniser.tokenise(false);
     const auto tokens = tokeniser.getTokens();
     const Token& end = tokens.back();
-    if (end.pos < static_cast<int>(source.size()))
+    if (end.pos < source.size())
         throw ParseError{end, "Unrecognised character"};
 
     try {
-        program = Parser(tokens).parse();
+        program = Parser(tokens, sourceFile).parse();
+        settings = readExportSettings(program.get());
         executor = std::make_unique<Executor>(objects);
         executor->execute(program.get());
         return sceneDurations(*program);
@@ -84,6 +88,62 @@ void PreviewWidget::advance(float deltaTime) {
 void PreviewWidget::seek(float time) {
     if (executor) executor->seek(time);
     update();
+}
+
+ExportSettings PreviewWidget::exportSettings() const {
+    return settings;
+}
+
+void PreviewWidget::collectGeometry(std::vector<Triangle>& triangles,
+                                    std::vector<Material>& materials) {
+    for (const auto& object : objects) {
+        if (object->colourMask.a <= 0.0f) continue;
+        for (const Triangle& t : object->getTriangles(materials.size()))
+            triangles.push_back(t);
+        for (const Material& m : object->getMaterials())
+            materials.push_back(m);
+    }
+}
+
+void PreviewWidget::renderFrameToPixels(float time, int width, int height,
+                                        std::vector<unsigned char>& pixels) {
+    if (!renderer || !executor || width <= 0 || height <= 0)
+        throw std::runtime_error("Renderer is not ready for export");
+
+    const bool wasCurrent = QOpenGLContext::currentContext() == context();
+    if (!wasCurrent) makeCurrent();
+
+    executor->seek(time);
+
+    std::vector<Triangle> triangles;
+    std::vector<Material> materials;
+    collectGeometry(triangles, materials);
+
+    QOpenGLFramebufferObject fbo(width, height);
+    if (!fbo.isValid()) {
+        if (!wasCurrent) doneCurrent();
+        throw std::runtime_error("Could not create export framebuffer");
+    }
+
+    fbo.bind();
+    glViewport(0, 0, width, height);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    renderer->render(triangles, materials);
+
+    const int rowBytes = width * 4;
+    pixels.resize(rowBytes * height);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    fbo.release();
+
+    for (int y = 0; y < height / 2; y++) {
+        unsigned char* top = pixels.data() + y * rowBytes;
+        unsigned char* bottom = pixels.data() + (height - 1 - y) * rowBytes;
+        for (int x = 0; x < rowBytes; x++)
+            std::swap(top[x], bottom[x]);
+    }
+
+    if (!wasCurrent) doneCurrent();
 }
 
 void PreviewWidget::initializeGL() {
@@ -106,13 +166,7 @@ void PreviewWidget::paintGL() {
 
     std::vector<Triangle> triangles;
     std::vector<Material> materials;
-    for (const auto& object : objects) {
-        if (object->colourMask.a <= 0.0f) continue;
-        for (const Triangle& t : object->getTriangles(static_cast<int>(materials.size())))
-            triangles.push_back(t);
-        for (const Material& m : object->getMaterials())
-            materials.push_back(m);
-    }
+    collectGeometry(triangles, materials);
 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);

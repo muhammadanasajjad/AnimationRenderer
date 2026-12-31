@@ -57,7 +57,7 @@ std::vector<Triangle> triangulate(std::vector<glm::vec3> outline, int materialIn
 
 std::vector<Triangle> strokeOutline(const std::vector<glm::vec3>& outline, float width, int materialIndex) {
     std::vector<Triangle> triangles = {};
-    size_t outlineSize = outline.size();
+    int outlineSize = outline.size();
     if (outlineSize < 3) return triangles;
 
     glm::vec3 normal(0.0f);
@@ -263,14 +263,14 @@ static std::vector<Triangle> strokePolyline(
     const glm::vec3& normal) {
 
     std::vector<Triangle> triangles;
-    size_t count = points.size();
+    int count = points.size();
     if (count < 2) return triangles;
 
     float halfWidth = width * 0.5f;
 
     if (dashed) {
         float stride = glm::max(dashLength + gapLength, 1e-3f);
-        for (size_t i = 0; i + 1 < count; i++) {
+        for (int i = 0; i + 1 < count; i++) {
             glm::vec3 a = points[i];
             glm::vec3 b = points[i + 1];
             glm::vec3 direction = b - a;
@@ -293,7 +293,7 @@ static std::vector<Triangle> strokePolyline(
 
     std::vector<glm::vec3> offsets(count);
 
-    for (size_t i = 0; i < count; i++) {
+    for (int i = 0; i < count; i++) {
         glm::vec3 perpendicular;
 
         if (i == 0 || i == count - 1) {
@@ -326,7 +326,7 @@ static std::vector<Triangle> strokePolyline(
         offsets[i] = glm::normalize(perpendicular) * halfWidth;
     }
 
-    for (size_t i = 0; i + 1 < count; i++) {
+    for (int i = 0; i + 1 < count; i++) {
         glm::vec3 a = points[i];
         glm::vec3 b = points[i + 1];
         glm::vec3 offsetA = offsets[i];
@@ -394,7 +394,7 @@ void Polyline::animateDraw(float progress) {
 
     progress = glm::clamp(progress, 0.0f, 1.0f);
     float length = 0.0f;
-    for (size_t i = 1; i < outline.size(); i++) {
+    for (int i = 1; i < outline.size(); i++) {
         length += glm::distance(outline[i - 1], outline[i]);
     }
 
@@ -407,7 +407,7 @@ void Polyline::animateDraw(float progress) {
     float lengthSoFar = 0.0f;
     visibleOutline.push_back(outline[0]);
 
-    for (size_t i = 1; i < outline.size(); i++) {
+    for (int i = 1; i < outline.size(); i++) {
         glm::vec3 previousPoint = outline[i - 1];
         glm::vec3 currentPoint = outline[i];
         float distance = glm::distance(previousPoint, currentPoint);
@@ -446,7 +446,7 @@ void Grid::rebuildPath() {
 
     if (step <= 1e-6f) return;
 
-    int count = static_cast<int>(std::floor(extent / step));
+    int count = std::floor(extent / step);
 
     for (int i = -count; i <= count; i++) {
         float coordinate = i * step;
@@ -467,7 +467,7 @@ std::vector<Triangle> Grid::getTriangles(int materialCount) {
     std::vector<Triangle> triangles;
     glm::vec3 normal = planeNormal();
 
-    for (size_t i = 0; i + 1 < outline.size(); i += 2) {
+    for (int i = 0; i + 1 < outline.size(); i += 2) {
         std::vector<glm::vec3> segment = {
             transform.apply(outline[i]),
             transform.apply(outline[i + 1])
@@ -509,7 +509,7 @@ static void appendAxis(std::vector<Triangle>& triangles,
                        const glm::vec3& axisDirection, float extent,
                        const Transform& transform, float lineWidth,
                        float headLength, float headWidth, const glm::vec3& normal) {
-    for (size_t i = 0; i + 1 < lines.size(); i += 2) {
+    for (int i = 0; i + 1 < lines.size(); i += 2) {
         std::vector<glm::vec3> segment = {
             transform.apply(lines[i]),
             transform.apply(lines[i + 1])
@@ -547,7 +547,7 @@ std::vector<Triangle> Axes2D::getTriangles(int materialCount) {
     std::vector<glm::vec3> yLines = {{0.0f, -extent, 0.0f}, {0.0f, extent, 0.0f}};
 
     if (showTicks && step > 1e-6f) {
-        int count = static_cast<int>(std::floor(extent / step));
+        int count = std::floor(extent / step);
         for (int i = -count; i <= count; i++) {
             if (i == 0) continue;
             float coordinate = i * step;

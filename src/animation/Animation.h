@@ -39,7 +39,7 @@ public:
         return interpolation ? interpolation(progress) : progress;
     }
 
-    float applyInterpolation(float progress, std::size_t axis) const {
+    float applyInterpolation(float progress, int axis) const {
         if (axis < axisInterpolations.size() && axisInterpolations[axis])
             return axisInterpolations[axis](progress);
 
@@ -58,7 +58,7 @@ public:
     void execute(Object* object, float progress) override {
         glm::vec3 value = object->transform.position;
 
-        for (std::size_t axis = 0; axis < 3; ++axis) {
+        for (int axis = 0; axis < 3; axis++) {
             if (axes[axis])
                 value[axis] = glm::mix(startPosition[axis], endPosition[axis],
                                        applyInterpolation(progress, axis));
@@ -81,7 +81,7 @@ public:
     void execute(Object* object, float progress) override {
         glm::vec3 value = object->transform.rotation;
 
-        for (std::size_t axis = 0; axis < 3; ++axis) {
+        for (int axis = 0; axis < 3; axis++) {
             if (axes[axis])
                 value[axis] = glm::mix(startRotation[axis], endRotation[axis],
                                        applyInterpolation(progress, axis));
@@ -104,7 +104,7 @@ public:
     void execute(Object* object, float progress) override {
         glm::vec3 value = object->transform.scale;
 
-        for (std::size_t axis = 0; axis < 3; ++axis) {
+        for (int axis = 0; axis < 3; axis++) {
             if (axes[axis])
                 value[axis] = glm::mix(startScale[axis], endScale[axis],
                                        applyInterpolation(progress, axis));
@@ -152,7 +152,7 @@ public:
             : (property == VectorProperty::Rotation ? object->transform.rotation
                                                     : object->transform.scale);
 
-        for (std::size_t axis = 0; axis < 3; ++axis) {
+        for (int axis = 0; axis < 3; axis++) {
             if (axes[axis])
                 value[axis] = glm::mix(startValue[axis], endValue[axis],
                                        applyInterpolation(progress, axis));

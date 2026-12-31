@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <vector>
 
 #include "Shader.h"
@@ -12,10 +11,10 @@ public:
     Renderer();
     void render(std::vector<Triangle>& triangles, std::vector<Material>& materials);
 private:
-    static constexpr int TileRows = 8;
-    static constexpr int TileColumns = 8;
+    static constexpr int TileRows = 16;
+    static constexpr int TileColumns = 16;
 
-    void ensureBufferSize(unsigned int& buffer, std::size_t& capacity, std::size_t bytes);
+    void ensureBufferSize(unsigned int& buffer, int& capacity, int bytes);
 
     Shader projectionShader;
     Shader countShader;
@@ -30,12 +29,12 @@ private:
     unsigned int tileCounterSSBO;
     unsigned int tileTriangleSSBO;
 
-    std::size_t triangleCapacity = 0;
-    std::size_t materialCapacity = 0;
-    std::size_t tileCountCapacity = 0;
-    std::size_t tileOffsetCapacity = 0;
-    std::size_t tileCounterCapacity = 0;
-    std::size_t tileTriangleCapacity = 0;
+    int triangleCapacity = 0;
+    int materialCapacity = 0;
+    int tileCountCapacity = 0;
+    int tileOffsetCapacity = 0;
+    int tileCounterCapacity = 0;
+    int tileTriangleCapacity = 0;
 
     unsigned int VAO;
     unsigned int VBO;

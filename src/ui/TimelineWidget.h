@@ -38,15 +38,15 @@ protected:
         if (total <= 0.0f) return;
 
         float start = 0.0f;
-        for (std::size_t i = 0; i < scenes.size(); ++i) {
-            const int left = static_cast<int>(start / total * width());
-            const int right = static_cast<int>((start + scenes[i]) / total * width());
+        for (int i = 0; i < scenes.size(); i++) {
+            const int left = start / total * width();
+            const int right = (start + scenes[i]) / total * width();
             const QRect block(left, 26, std::max(right - left - 2, 1), height() - 32);
             painter.fillRect(block, palette().button());
             painter.drawText(block, Qt::AlignCenter, QString("Scene %1").arg(i + 1));
             start += scenes[i];
         }
-        const int x = static_cast<int>(time / total * (width() - 2));
+        const int x = time / total * (width() - 2);
         painter.fillRect(x, 22, 2, height() - 24, palette().highlight());
     }
     void mousePressEvent(QMouseEvent* event) override { scrub(event); }

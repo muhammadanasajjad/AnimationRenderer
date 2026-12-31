@@ -1,11 +1,16 @@
 #include "Parser.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <unordered_set>
 
 #include "ASTNode.h"
 #include "ParseError.h"
+#include "Tokeniser.h"
 
 std::string describeToken(Token token) {
     if (token.type == TokenType::FileEnd) {
@@ -70,7 +75,7 @@ std::string describeTokenType(TokenType type) {
     }
 }
 
-Parser::Parser(std::vector<Token> tokens) : tokens(tokens) {
+Parser::Parser(std::vector<Token> tokens, std::string sourceFile) : tokens(tokens) {
     expressionOperators = {
         {"+", {10, 11}},
         {"-", {10, 11}},
@@ -78,12 +83,81 @@ Parser::Parser(std::vector<Token> tokens) : tokens(tokens) {
         {"/", {20, 21}},
         {"^", {30, 30}}
     };
+
+    if (!sourceFile.empty()) {
+        std::filesystem::path path(sourceFile);
+        basePath = path.parent_path().string();
+        activeFiles.push_back(std::filesystem::weakly_canonical(path).string());
+    }
 }
 
 std::unique_ptr<ProgramNode> Parser::parse() {
     pos = 0;
-    
-    return parseProgram();
+
+    auto program = parseProgram();
+    resolvePreloads(program.get());
+    return program;
+}
+
+namespace {
+std::vector<Token> tokenisePreloadedFile(const std::string& text) {
+    std::string source = text;
+    for (char& c : source)
+        if (c == '\t' || c == '\r') c = ' ';
+
+    Tokeniser tokeniser(source);
+    tokeniser.tokenise(false);
+    std::vector<Token> tokens = tokeniser.getTokens();
+
+    const Token& end = tokens.back();
+    if (end.pos < source.size())
+        throw ParseError{end, "Unrecognised character in preloaded file"};
+
+    return tokens;
+}
+}
+
+void Parser::resolvePreloads(ProgramNode* program) {
+    std::vector<std::unique_ptr<ASTNode>> expanded;
+
+    for (auto& child : program->children) {
+        if (child->getType() != ASTNodeType::PreloadDeclaration) {
+            expanded.push_back(std::move(child));
+            continue;
+        }
+
+        auto* preload = static_cast<PreloadDeclarationNode*>(child.get());
+        for (const PreloadFile& file : preload->files) {
+            std::filesystem::path fullPath = std::filesystem::path(basePath) / file.path;
+            std::string canonical = std::filesystem::weakly_canonical(fullPath).string();
+
+            if (std::find(activeFiles.begin(), activeFiles.end(), canonical) != activeFiles.end())
+                continue;
+
+            std::ifstream stream(fullPath);
+            if (!stream)
+                throw ParseError{file.token, "Could not open preloaded file '" + file.path + "'"};
+
+            std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+            std::vector<Token> includedTokens = tokenisePreloadedFile(text);
+
+            activeFiles.push_back(canonical);
+            Parser includedParser(includedTokens, canonical);
+            includedParser.activeFiles = activeFiles;
+            std::unique_ptr<ProgramNode> included = includedParser.parse();
+            activeFiles = includedParser.activeFiles;
+
+            for (auto& includedChild : included->children) {
+                ASTNodeType type = includedChild->getType();
+                if (type == ASTNodeType::SceneDeclaration ||
+                    type == ASTNodeType::InterpolationDeclaration) {
+                    expanded.push_back(std::move(includedChild));
+                }
+            }
+        }
+    }
+
+    program->children = std::move(expanded);
 }
 
 std::unique_ptr<ProgramNode> Parser::parseProgram() {
@@ -144,12 +218,12 @@ std::unique_ptr<ExpressionNode> Parser::parseExpression(int minBinding) {
             continue;
         }
 
-        auto it = expressionOperators.find(peek().value);
+        auto operatorEntry = expressionOperators.find(peek().value);
 
-        if (it == expressionOperators.end())
+        if (operatorEntry == expressionOperators.end())
             break;
 
-        OperatorInfo info = it->second;
+        OperatorInfo info = operatorEntry->second;
 
         if (info.leftBinding <= minBinding)
             break;
@@ -351,7 +425,7 @@ bool Parser::isFunctionLiteralStart() {
     int depth = 0;
     int i = pos + 1;
 
-    for (; i < static_cast<int>(tokens.size()); i++) {
+    for (; i < tokens.size(); i++) {
         if (tokens[i].value == "(") depth++;
         else if (tokens[i].value == ")") {
             depth--;
@@ -359,7 +433,7 @@ bool Parser::isFunctionLiteralStart() {
         }
     }
 
-    return i + 1 < static_cast<int>(tokens.size()) && tokens[i + 1].value == "=";
+    return i + 1 < tokens.size() && tokens[i + 1].value == "=";
 }
 
 bool Parser::isObjectExpressionStart() {
@@ -549,19 +623,6 @@ std::unordered_map<std::string, std::string> Parser::parseInterpolationMap() {
     return result;
 }
 
-void Parser::parseUsingClause(std::string& interpolation,
-                              std::unordered_map<std::string, std::string>& interpolationMap) {
-    if (peek().value != "using")
-        return;
-
-    consume("using");
-
-    if (peek().value == "{")
-        interpolationMap = parseInterpolationMap();
-    else
-        interpolation = consume(TokenType::Identifier).value;
-}
-
 std::unique_ptr<PlayActionNode> Parser::parsePlayAction() {
     auto action = std::make_unique<PlayActionNode>();
 
@@ -612,7 +673,13 @@ std::unique_ptr<RotateActionNode> Parser::parseRotateAction() {
         action->duration = parseExpression();
     }
 
-    parseUsingClause(action->interpolation, action->interpolationMap);
+    if (peek().value == "using") {
+        consume("using");
+        if (peek().value == "{")
+            action->interpolationMap = parseInterpolationMap();
+        else
+            action->interpolation = consume(TokenType::Identifier).value;
+    }
 
     return action;
 }
@@ -635,7 +702,13 @@ std::unique_ptr<MoveActionNode> Parser::parseMoveAction() {
         action->duration = parseExpression();
     }
 
-    parseUsingClause(action->interpolation, action->interpolationMap);
+    if (peek().value == "using") {
+        consume("using");
+        if (peek().value == "{")
+            action->interpolationMap = parseInterpolationMap();
+        else
+            action->interpolation = consume(TokenType::Identifier).value;
+    }
 
     return action;
 }
@@ -658,7 +731,13 @@ std::unique_ptr<ScaleActionNode> Parser::parseScaleAction() {
         action->duration = parseExpression();
     }
 
-    parseUsingClause(action->interpolation, action->interpolationMap);
+    if (peek().value == "using") {
+        consume("using");
+        if (peek().value == "{")
+            action->interpolationMap = parseInterpolationMap();
+        else
+            action->interpolation = consume(TokenType::Identifier).value;
+    }
 
     return action;
 }
@@ -700,7 +779,13 @@ std::unique_ptr<EditActionNode> Parser::parseEditAction() {
         action->duration = parseExpression();
     }
 
-    parseUsingClause(action->interpolation, action->interpolationMap);
+    if (peek().value == "using") {
+        consume("using");
+        if (peek().value == "{")
+            action->interpolationMap = parseInterpolationMap();
+        else
+            action->interpolation = consume(TokenType::Identifier).value;
+    }
 
     return action;
 }
@@ -720,39 +805,22 @@ std::unique_ptr<WaitActionNode> Parser::parseWaitAction() {
 std::unique_ptr<PreloadDeclarationNode> Parser::parsePreloadDeclaration() {
     auto preload = std::make_unique<PreloadDeclarationNode>();
 
-    consume("PRELOAD");
+    preload->token = consume("PRELOAD");
     consume(":");
     consume("{");
 
+    skipSeparators();
+
     while (peek().value != "}") {
-        while (peek().type == TokenType::LineBreak ||
-               peek().type == TokenType::Comma) {
-            consume();
-        }
-
-        if (peek().value == "}")
-            break;
-
         Token file = consume(TokenType::StringLiteral);
 
-        auto resource = std::make_unique<ResourceDeclarationNode>();
-        resource->path = file.value;
+        int extensionPosition = file.value.find_last_of('.');
+        if (extensionPosition < 0 || file.value.substr(extensionPosition) != ".irt")
+            throw ParseError{file, "Expected .irt file path, got " + describeToken(file)};
 
-        size_t extensionPosition = file.value.find_last_of('.');
+        preload->files.push_back(PreloadFile{file, file.value});
 
-        if (extensionPosition == std::string::npos)
-            throw ParseError{file, "Expected file path with an extension, got " + describeToken(file)};
-
-        std::string extension = file.value.substr(extensionPosition);
-
-        if (extension != ".irt") {
-            consume("as");
-
-            Token alias = consume(TokenType::Identifier);
-            resource->alias = alias.value;
-        }
-
-        preload->resources.push_back(std::move(resource));
+        skipSeparators();
     }
 
     consume("}");
@@ -763,15 +831,12 @@ std::unique_ptr<PreloadDeclarationNode> Parser::parsePreloadDeclaration() {
 std::unique_ptr<SettingsDeclarationNode> Parser::parseSettingsDeclaration() {
     auto settings = std::make_unique<SettingsDeclarationNode>();
 
-    consume("SETTINGS");
+    settings->token = consume("SETTINGS");
     consume(":");
 
     settings->value = parseObjectExpression();
 
-    if (peek().type == TokenType::Comma)
-        consume(",");
-    else
-        consume(TokenType::LineBreak);
+    skipSeparators();
 
     return settings;
 }

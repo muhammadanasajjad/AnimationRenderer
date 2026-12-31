@@ -4,6 +4,7 @@
   /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/animation/Timeline.h \
   /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ASTNode.h \
   /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Executor.h \
+  /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/ExportSettings.h \
   /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/language/Token.h \
   /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/renderer/Renderer.h \
   /home/muhammadanasajjad/Documents/Programming/AnimationRasteriser/src/renderer/Shader.h \

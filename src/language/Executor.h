@@ -32,51 +32,11 @@ private:
     using InterpolationFunction = std::function<float(float)>;
     using Variables = std::unordered_map<std::string, float>;
 
-    struct SavedObjectState {
-        Transform transform;
-        glm::vec4 colourMask = glm::vec4(1.0f);
-        float sideLength = 0.0f;
-        float width = 0.0f;
-        float height = 0.0f;
-        float depth = 0.0f;
-        float radiusX = 0.0f;
-        float radiusY = 0.0f;
-        float strokeWidth = 0.0f;
-        bool fillEnabled = false;
-        bool strokeEnabled = false;
-        float fromValue = 0.0f;
-        float toValue = 0.0f;
-        int samples = 128;
-        float extent = 5.0f;
-        float step = 1.0f;
-        float range = 5.0f;
-        float tickLength = 0.15f;
-        float headLength = 0.35f;
-        float headWidth = 0.18f;
-        float lineWidth = 0.05f;
-        float shaftWidth = 0.08f;
-        float shaftRadius = 0.06f;
-        float headRadius = 0.16f;
-        bool showTicks = true;
-        bool dashed = false;
-        float dashLength = 0.3f;
-        float gapLength = 0.2f;
-        glm::vec4 xColour = glm::vec4(1.0f);
-        glm::vec4 yColour = glm::vec4(1.0f);
-        glm::vec4 zColour = glm::vec4(1.0f);
-        glm::vec4 headColour = glm::vec4(1.0f);
-        bool hasCustomHeadColour = false;
-        glm::vec3 fromVector = glm::vec3(0.0f);
-        glm::vec3 toVector = glm::vec3(1.0f, 0.0f, 0.0f);
-        std::string plane = "xy";
-    };
-
     Objects& objects;
-    std::vector<SavedObjectState> savedStates;
-    std::vector<SavedObjectState> baseStates;
+    Objects baselineObjects;
     std::vector<SceneDeclarationNode*> scenePlaylist;
-    std::size_t nextSceneIndex = 0;
-    std::size_t baseObjectCount = 0;
+    int nextSceneIndex = 0;
+    int baseObjectCount = 0;
     std::unordered_map<std::string, int> objectIndices;
     std::unordered_map<std::string, InterpolationFunction> interpolations;
     std::unique_ptr<Timeline> timeline;
@@ -106,6 +66,7 @@ private:
     void executeInterpolationDeclaration(InterpolationDeclarationNode* node);
     void startNextScene();
     void restartPlaylist();
+    void resetObjects();
 
     float evaluateInterpolation(InterpolationDeclarationNode* node, float t);
     float evaluateInlineFunction(ExpressionNode* node, const std::string& parameter, float t);
@@ -113,8 +74,6 @@ private:
     float evaluateDuration(ExpressionNode* node);
     glm::vec3 evaluateVector(ExpressionNode* node);
     glm::vec4 evaluateColor(ExpressionNode* node, glm::vec4 fallback);
-    static SavedObjectState captureObjectState(Object* object);
-    static void restoreObjectState(Object* object, SavedObjectState& state);
     float getPropertyNumber(ObjectExpressionNode* properties, std::string key, float fallback);
     glm::vec3 getPropertyVector(ObjectExpressionNode* properties, std::string key, glm::vec3 fallback);
     std::string getPropertyString(ObjectExpressionNode* properties, std::string key, std::string fallback);
